@@ -118,3 +118,29 @@ test('live log follows playback, copies and exports identical private text, and 
   await expect(page.locator('#labNotice')).toContainText('Logs selected');
   expect(errors).toEqual([]);
 });
+
+test.describe('Developer Mode on touch screens', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('each action has a full 44px tap area even when the buttons wrap', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await boot(page, '#settings/player');
+    await page.locator('#audioLab summary').tap();
+    const log = page.getByLabel('Live log entries');
+    await expect(log).toHaveCSS('font-size', '16px');
+    await expect(log).not.toHaveValue('');
+    const buttons = page.locator('#audioLab button');
+    await expect(buttons).toHaveCount(4);
+    for (const button of await buttons.all()) {
+      await button.evaluate(el => el.scrollIntoView({ block: 'center' }));
+      expect(await button.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        return rect.width >= 44 && [-21, 21].every(dy =>
+          document.elementFromPoint(x, rect.top + rect.height / 2 + dy) === el);
+      }), await button.innerText()).toBe(true);
+    }
+    await page.getByRole('button', { name: 'Clear Logs' }).tap();
+    await expect(log).toHaveValue('');
+  });
+});

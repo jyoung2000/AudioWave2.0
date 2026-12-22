@@ -5388,6 +5388,12 @@ button.seg:active .ico{transform:translateY(1px)}
   .volume__track { position: relative; }
   .volume__track::after { content: ''; position: absolute; inset: -19px 0; }
   .lib-find__input { min-height: 44px; }
+  /* UX-TOUCH-001/002: keep the Aqua button artwork, reserve a full tap row per action. */
+  #audioLab summary { min-height: 44px; }
+  #audioLab, #audioLab .prefs__hint, #audioLab .prefs__btn { font-size: 12px; }
+  #audioLab .prefs__btn { position: relative; margin-block: 11px; overflow: visible; }
+  #audioLab .prefs__btn::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+  #audioLab #labLog { font-size: 16px; }
   .player__track::after { inset: -16px 0; }
   .segmented__item { min-width: 44px; }
   .segmented__item { position: relative; }

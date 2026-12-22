@@ -1,7 +1,7 @@
 {
   "source": "music-player/index.html",
-  "sourceHash": "ee2d8555231e347e",
-  "takenAt": "2026-12-22T16:12:50.078Z",
+  "sourceHash": "18adf319102d4dba",
+  "takenAt": "2026-12-22T16:21:54.715Z",
   "how": "pnpm styleguide:shell (scripts/styleguide-shell-shots.mjs) against pnpm build:player, served by vite preview",
   "viewports": [
     {

@@ -48,7 +48,7 @@ export function installLogView(panel: HTMLElement, log: ReturnType<typeof sessio
     <h3 style="margin:16px 0 4px;font-size:inherit">Live Logs</h3>
     <p class="prefs__hint">Last 250 events in this tab, in UTC. Copy or export the same text shown below.</p>
     <textarea id="labLog" readonly aria-label="Live log entries" rows="7" spellcheck="false"
-      style="box-sizing:border-box;display:block;width:100%;font:12px/1.5 monospace;resize:vertical;color:var(--prefs-ink);background:var(--prefs-well-bg);border:1px solid var(--prefs-well-edge);border-radius:5px;padding:8px"></textarea>
+      style="box-sizing:border-box;display:block;width:100%;font-family:monospace;line-height:1.5;resize:vertical;color:var(--prefs-ink);background:var(--prefs-well-bg);border:1px solid var(--prefs-well-edge);border-radius:5px;padding:8px"></textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
       <button class="prefs__btn" type="button" id="labCopy">Copy Logs</button>
       <button class="prefs__btn" type="button" id="labSave">Export Logs</button>

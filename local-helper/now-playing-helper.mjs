@@ -17,6 +17,7 @@ __export(external_exports, {
   $brand: () => $brand,
   $input: () => $input,
   $output: () => $output,
+  INVALID: () => INVALID,
   NEVER: () => NEVER,
   TimePrecision: () => TimePrecision,
   ZodAny: () => ZodAny,
@@ -50,12 +51,14 @@ __export(external_exports, {
   ZodFirstPartyTypeKind: () => ZodFirstPartyTypeKind,
   ZodFunction: () => ZodFunction,
   ZodGUID: () => ZodGUID,
+  ZodIBAN: () => ZodIBAN,
   ZodIPv4: () => ZodIPv4,
   ZodIPv6: () => ZodIPv6,
   ZodISODate: () => ZodISODate,
   ZodISODateTime: () => ZodISODateTime,
   ZodISODuration: () => ZodISODuration,
   ZodISOTime: () => ZodISOTime,
+  ZodInstanceOf: () => ZodInstanceOf,
   ZodIntersection: () => ZodIntersection,
   ZodIssueCode: () => ZodIssueCode,
   ZodJWT: () => ZodJWT,
@@ -121,6 +124,7 @@ __export(external_exports, {
   creditCard: () => creditCard2,
   cuid: () => cuid3,
   cuid2: () => cuid22,
+  currencyCode: () => currencyCode2,
   custom: () => custom,
   date: () => date2,
   decode: () => decode2,
@@ -153,6 +157,7 @@ __export(external_exports, {
   hex: () => hex2,
   hostname: () => hostname2,
   httpUrl: () => httpUrl,
+  iban: () => iban2,
   includes: () => _includes,
   input: () => input,
   instanceof: () => _instanceof,
@@ -264,6 +269,7 @@ __export(external_exports, {
   validate: () => validate,
   validateAsync: () => validateAsync,
   void: () => _void2,
+  withParser: () => withParser,
   xid: () => xid2,
   xor: () => xor
 });
@@ -300,6 +306,7 @@ __export(core_exports2, {
   $ZodCheckMultipleOf: () => $ZodCheckMultipleOf,
   $ZodCheckNumberFormat: () => $ZodCheckNumberFormat,
   $ZodCheckOverwrite: () => $ZodCheckOverwrite,
+  $ZodCheckProperties: () => $ZodCheckProperties,
   $ZodCheckProperty: () => $ZodCheckProperty,
   $ZodCheckRegex: () => $ZodCheckRegex,
   $ZodCheckSizeEquals: () => $ZodCheckSizeEquals,
@@ -324,6 +331,7 @@ __export(core_exports2, {
   $ZodFile: () => $ZodFile,
   $ZodFunction: () => $ZodFunction,
   $ZodGUID: () => $ZodGUID,
+  $ZodIBAN: () => $ZodIBAN,
   $ZodIPv4: () => $ZodIPv4,
   $ZodIPv6: () => $ZodIPv6,
   $ZodISODate: () => $ZodISODate,
@@ -425,6 +433,7 @@ __export(core_exports2, {
   _gt: () => _gt,
   _gte: () => _gte,
   _guid: () => _guid,
+  _iban: () => _iban,
   _includes: () => _includes,
   _int: () => _int,
   _int32: () => _int32,
@@ -516,6 +525,9 @@ __export(core_exports2, {
   _void: () => _void,
   _xid: () => _xid,
   _xor: () => _xor,
+  base64Charset: () => base64Charset,
+  base64urlCharset: () => base64urlCharset,
+  canParseURL: () => canParseURL,
   clone: () => clone,
   compile: () => compile,
   compileFn: () => compileFn,
@@ -542,6 +554,7 @@ __export(core_exports2, {
   isValidBase64URL: () => isValidBase64URL,
   isValidCIDRv6: () => isValidCIDRv6,
   isValidCreditCard: () => isValidCreditCard,
+  isValidIBAN: () => isValidIBAN,
   isValidIPv6: () => isValidIPv6,
   isValidJWT: () => isValidJWT,
   locales: () => locales_exports,
@@ -552,7 +565,8 @@ __export(core_exports2, {
   parseAsync: () => parseAsync,
   parseURLObject: () => parseURLObject,
   prettifyError: () => prettifyError,
-  process: () => process2,
+  process: () => processSchema,
+  processSchema: () => processSchema,
   regexes: () => regexes_exports,
   registry: () => registry,
   safeDecode: () => safeDecode,
@@ -572,7 +586,9 @@ __export(core_exports2, {
   util: () => util_exports,
   validate: () => validate,
   validateAsync: () => validateAsync,
-  version: () => version
+  validateURL: () => validateURL,
+  version: () => version,
+  withParser: () => withParser
 });
 
 // ../node_modules/zod/v4/core/util.js
@@ -604,6 +620,7 @@ __export(util_exports, {
   createTransparentProxy: () => createTransparentProxy,
   defineLazy: () => defineLazy,
   defineLazyInternal: () => defineLazyInternal,
+  derived: () => derived,
   esc: () => esc,
   escapeRegex: () => escapeRegex,
   explicitlyAborted: () => explicitlyAborted,
@@ -641,9 +658,11 @@ __export(util_exports, {
   promiseAllObject: () => promiseAllObject,
   propertyKeyTypes: () => propertyKeyTypes,
   randomString: () => randomString,
+  rawShape: () => rawShape,
   required: () => required,
   safeExtend: () => safeExtend,
   shallowClone: () => shallowClone,
+  sizeCaps: () => sizeCaps,
   slugify: () => slugify,
   stringifyPrimitive: () => stringifyPrimitive,
   toZod: () => toZod,
@@ -681,18 +700,22 @@ function jsonStringifyReplacer(_, value) {
     return value.toString();
   return value;
 }
-function cached(getter) {
-  const set2 = false;
-  return {
-    get value() {
-      if (!set2) {
-        const value = getter();
-        Object.defineProperty(this, "value", { value });
-        return value;
-      }
-      throw new Error("cached value already set");
+var Cached = class {
+  constructor(getter) {
+    this._getter = getter;
+    this._value = void 0;
+  }
+  get value() {
+    const getter = this._getter;
+    if (getter !== void 0) {
+      this._value = getter();
+      this._getter = void 0;
     }
-  };
+    return this._value;
+  }
+};
+function cached(getter) {
+  return new Cached(getter);
 }
 function nullish(input2) {
   return input2 === null || input2 === void 0;
@@ -743,6 +766,56 @@ function assignProp(target, prop, value) {
     enumerable: true,
     configurable: true
   });
+}
+function rawShape(def) {
+  const desc = Object.getOwnPropertyDescriptor(def, "shape");
+  return desc?.get ? desc.get.raw : desc?.value;
+}
+function sourceShape(schema) {
+  return rawShape(schema._zod.def) ?? schema._zod.def.shape;
+}
+function deferProp(target, key, getter) {
+  Object.defineProperty(target, key, {
+    get() {
+      const value = getter();
+      assignProp(this, key, value);
+      return value;
+    },
+    enumerable: true,
+    configurable: true
+  });
+}
+function putProp(target, key, value) {
+  if (key in target)
+    assignProp(target, key, value);
+  else
+    target[key] = value;
+}
+function mirrorShape(target, source2, keys, wrap) {
+  const raw = sourceShape(source2);
+  for (const key of keys) {
+    const desc = Object.getOwnPropertyDescriptor(raw, key);
+    if (!desc.enumerable)
+      continue;
+    if (desc.get) {
+      deferProp(target, key, () => {
+        const value = source2._zod.def.shape[key];
+        return wrap ? wrap(value, key) : value;
+      });
+    } else
+      putProp(target, key, wrap ? wrap(desc.value, key) : desc.value);
+  }
+}
+function mirrorProps(target, source2) {
+  for (const key of Reflect.ownKeys(source2)) {
+    const desc = Object.getOwnPropertyDescriptor(source2, key);
+    if (!desc.enumerable)
+      continue;
+    if (desc.get)
+      deferProp(target, key, () => source2[key]);
+    else
+      putProp(target, key, desc.value);
+  }
 }
 function mergeDefs(...defs) {
   const mergedDescriptors = {};
@@ -982,23 +1055,21 @@ function pick(schema, mask) {
   if (hasChecks) {
     throw new Error(".pick() cannot be used on object schemas containing refinements");
   }
-  const def = mergeDefs(schema._zod.def, {
-    get shape() {
-      const newShape = {};
-      for (const key of Reflect.ownKeys(mask)) {
-        if (!Object.prototype.hasOwnProperty.call(currDef.shape, key)) {
-          throw new Error(`Unrecognized key: "${String(key)}"`);
-        }
-        if (!mask[key])
-          continue;
-        assignProp(newShape, key, currDef.shape[key]);
-      }
-      assignProp(this, "shape", newShape);
-      return newShape;
-    },
-    checks: []
-  });
-  return clone(schema, def);
+  const newShape = {};
+  mirrorShape(newShape, schema, maskedKeys(schema, mask));
+  return clone(schema, mergeDefs(currDef, { shape: newShape, checks: [] }));
+}
+function maskedKeys(schema, mask) {
+  const raw = sourceShape(schema);
+  const keys = [];
+  for (const key of Reflect.ownKeys(mask)) {
+    if (!Object.getOwnPropertyDescriptor(raw, key)?.enumerable) {
+      throw new Error(`Unrecognized key: "${String(key)}"`);
+    }
+    if (mask[key])
+      keys.push(key);
+  }
+  return keys;
 }
 function omit(schema, mask) {
   const currDef = schema._zod.def;
@@ -1007,23 +1078,10 @@ function omit(schema, mask) {
   if (hasChecks) {
     throw new Error(".omit() cannot be used on object schemas containing refinements");
   }
-  const def = mergeDefs(schema._zod.def, {
-    get shape() {
-      const newShape = { ...schema._zod.def.shape };
-      for (const key of Reflect.ownKeys(mask)) {
-        if (!Object.prototype.hasOwnProperty.call(currDef.shape, key)) {
-          throw new Error(`Unrecognized key: "${String(key)}"`);
-        }
-        if (!mask[key])
-          continue;
-        delete newShape[key];
-      }
-      assignProp(this, "shape", newShape);
-      return newShape;
-    },
-    checks: []
-  });
-  return clone(schema, def);
+  const omitted = new Set(maskedKeys(schema, mask));
+  const newShape = {};
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)).filter((key) => !omitted.has(key)));
+  return clone(schema, mergeDefs(currDef, { shape: newShape, checks: [] }));
 }
 function extend(schema, shape) {
   if (!isPlainObject(shape)) {
@@ -1032,34 +1090,26 @@ function extend(schema, shape) {
   const checks = schema._zod.def.checks;
   const hasChecks = checks && checks.length > 0;
   if (hasChecks) {
-    const existingShape = schema._zod.def.shape;
+    const existingShape = sourceShape(schema);
     for (const key of Reflect.ownKeys(shape)) {
       if (Object.getOwnPropertyDescriptor(existingShape, key) !== void 0) {
         throw new Error("Cannot overwrite keys on object schemas containing refinements. Use `.safeExtend()` instead.");
       }
     }
   }
-  const def = mergeDefs(schema._zod.def, {
-    get shape() {
-      const _shape = { ...schema._zod.def.shape, ...shape };
-      assignProp(this, "shape", _shape);
-      return _shape;
-    }
-  });
-  return clone(schema, def);
+  return clone(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape) }));
+}
+function extended(schema, shape) {
+  const newShape = {};
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)));
+  mirrorProps(newShape, shape);
+  return newShape;
 }
 function safeExtend(schema, shape) {
   if (!isPlainObject(shape)) {
     throw new Error("Invalid input to safeExtend: expected a plain object");
   }
-  const def = mergeDefs(schema._zod.def, {
-    get shape() {
-      const _shape = { ...schema._zod.def.shape, ...shape };
-      assignProp(this, "shape", _shape);
-      return _shape;
-    }
-  });
-  return clone(schema, def);
+  return clone(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape) }));
 }
 function merge(a, b) {
   if (!b?._zod?.def) {
@@ -1068,12 +1118,11 @@ function merge(a, b) {
   if (a._zod.def.checks?.length) {
     throw new Error(".merge() cannot be used on object schemas containing refinements. Use .safeExtend() instead.");
   }
+  const newShape = {};
+  mirrorShape(newShape, a, Reflect.ownKeys(sourceShape(a)));
+  mirrorShape(newShape, b, Reflect.ownKeys(sourceShape(b)));
   const def = mergeDefs(a._zod.def, {
-    get shape() {
-      const _shape = { ...a._zod.def.shape, ...b._zod.def.shape };
-      assignProp(this, "shape", _shape);
-      return _shape;
-    },
+    shape: newShape,
     get catchall() {
       return b._zod.def.catchall;
     },
@@ -1088,67 +1137,19 @@ function partial(Class2, schema, mask, name = "partial") {
   if (hasChecks) {
     throw new Error(`.${name}() cannot be used on object schemas containing refinements`);
   }
-  const def = mergeDefs(schema._zod.def, {
-    get shape() {
-      const oldShape = schema._zod.def.shape;
-      const shape = { ...oldShape };
-      if (mask) {
-        for (const key of Reflect.ownKeys(mask)) {
-          if (!Object.prototype.hasOwnProperty.call(oldShape, key)) {
-            throw new Error(`Unrecognized key: "${String(key)}"`);
-          }
-          if (!mask[key])
-            continue;
-          shape[key] = Class2 ? new Class2({
-            type: "optional",
-            innerType: oldShape[key]
-          }) : oldShape[key];
-        }
-      } else {
-        for (const key of Reflect.ownKeys(oldShape)) {
-          shape[key] = Class2 ? new Class2({
-            type: "optional",
-            innerType: oldShape[key]
-          }) : oldShape[key];
-        }
-      }
-      assignProp(this, "shape", shape);
-      return shape;
-    },
-    checks: []
-  });
-  return clone(schema, def);
+  const selected = mask ? new Set(maskedKeys(schema, mask)) : void 0;
+  const newShape = {};
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), Class2 && ((value, key) => selected && !selected.has(key) ? value : new Class2({ type: "optional", innerType: value })));
+  return clone(schema, mergeDefs(schema._zod.def, { shape: newShape, checks: [] }));
 }
 function required(Class2, schema, mask) {
-  const def = mergeDefs(schema._zod.def, {
-    get shape() {
-      const oldShape = schema._zod.def.shape;
-      const shape = { ...oldShape };
-      if (mask) {
-        for (const key of Reflect.ownKeys(mask)) {
-          if (!Object.prototype.hasOwnProperty.call(shape, key)) {
-            throw new Error(`Unrecognized key: "${String(key)}"`);
-          }
-          if (!mask[key])
-            continue;
-          shape[key] = new Class2({
-            type: "nonoptional",
-            innerType: oldShape[key]
-          });
-        }
-      } else {
-        for (const key of Reflect.ownKeys(oldShape)) {
-          shape[key] = new Class2({
-            type: "nonoptional",
-            innerType: oldShape[key]
-          });
-        }
-      }
-      assignProp(this, "shape", shape);
-      return shape;
-    }
-  });
-  return clone(schema, def);
+  const selected = mask ? new Set(maskedKeys(schema, mask)) : void 0;
+  const newShape = {};
+  mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)), (value, key) => (
+    // overwrite with non-optional
+    selected && !selected.has(key) ? value : new Class2({ type: "nonoptional", innerType: value })
+  ));
+  return clone(schema, mergeDefs(schema._zod.def, { shape: newShape }));
 }
 function aborted(x, startIndex = 0) {
   if (x.aborted === true)
@@ -1181,6 +1182,18 @@ function prefixIssues(path, issues) {
 function unwrapMessage(message) {
   return typeof message === "string" ? message : message?.message;
 }
+function sizeCaps(defChecks) {
+  const caps = [];
+  for (const ch of defChecks ?? []) {
+    const d = ch._zod.def;
+    if (!/_(length|size)$|_equals$/.test(d.check))
+      break;
+    const max = d.maximum ?? d.length ?? d.size;
+    if (max >= 0)
+      caps.push([max, ch]);
+  }
+  return caps;
+}
 function attachSchema(issues, start, inst) {
   var _a3;
   for (let i = start; i < issues.length; i++) {
@@ -1198,13 +1211,18 @@ function finalizeIssue(iss, ctx, config2) {
   }
   const schemaError = iss.schema !== iss.inst ? iss.schema?._zod.def?.error : void 0;
   const message = iss.message ? iss.message : unwrapMessage(iss.inst?._zod.def?.error?.(iss)) ?? unwrapMessage(schemaError?.(iss)) ?? unwrapMessage(ctx?.error?.(iss)) ?? unwrapMessage(config2.customError?.(iss)) ?? unwrapMessage(config2.localeError?.(iss)) ?? "Invalid input";
-  const { inst: _inst, schema: _schema, continue: _continue, input: _input, ...rest } = iss;
-  rest.path ?? (rest.path = []);
-  rest.message = message;
-  if (ctx?.reportInput) {
-    rest.input = _input;
+  const full = {};
+  for (const k of Object.keys(iss)) {
+    if (k === "inst" || k === "schema" || k === "continue" || k === "input" || k === "__proto__")
+      continue;
+    full[k] = iss[k];
   }
-  return rest;
+  full.path ?? (full.path = []);
+  full.message = message;
+  if (ctx?.reportInput) {
+    full.input = iss.input;
+  }
+  return full;
 }
 function getSizableOrigin(input2) {
   if (input2 instanceof Set)
@@ -1330,6 +1348,23 @@ function own(inst, key, value, enumerable = true) {
 }
 function hide(inst, key, value) {
   return own(inst, key, value, false);
+}
+// @__NO_SIDE_EFFECTS__
+function derived(computes, table2) {
+  for (const key in computes) {
+    const compute = computes[key];
+    Object.defineProperty(table2, key, {
+      configurable: true,
+      enumerable: true,
+      get() {
+        return own(this, key, compute(this));
+      },
+      set(value) {
+        own(this, key, value);
+      }
+    });
+  }
+  return table2;
 }
 function defineBound(proto, key, fn) {
   Object.defineProperty(proto, key, {
@@ -1458,8 +1493,7 @@ function $constructor(name, initializer3, proto, params) {
       } finally {
         _zodDesc.value = void 0;
       }
-    }
-    if (inst._zod.traits.has(name)) {
+    } else if (inst._zod.traits.has(name)) {
       return;
     }
     inst._zod.traits.add(name);
@@ -1550,16 +1584,12 @@ var _messageDesc = {
   enumerable: true,
   configurable: true
 };
-var _zodDesc2 = { value: void 0, enumerable: false };
 var _issuesDesc = { value: void 0, enumerable: false };
 var _installedToString = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
 var initializer = (inst, def) => {
   inst.name = "$ZodError";
-  _zodDesc2.value = inst._zod;
-  Object.defineProperty(inst, "_zod", _zodDesc2);
   _issuesDesc.value = def;
   Object.defineProperty(inst, "issues", _issuesDesc);
-  _zodDesc2.value = void 0;
   _issuesDesc.value = void 0;
   Object.defineProperty(inst, "message", _messageDesc);
   const proto = Object.getPrototypeOf(inst);
@@ -1593,10 +1623,10 @@ function node(obj, key, make) {
   }
   return obj[key];
 }
-function flattenError(error61, mapper = (issue2) => issue2.message) {
+function flattenError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = {};
   const formErrors = [];
-  for (const sub of error61.issues) {
+  for (const sub of error62.issues) {
     if (sub.path.length > 0) {
       node(fieldErrors, sub.path[0], () => []).push(mapper(sub));
     } else {
@@ -1605,10 +1635,10 @@ function flattenError(error61, mapper = (issue2) => issue2.message) {
   }
   return { formErrors, fieldErrors };
 }
-function formatError(error61, mapper = (issue2) => issue2.message) {
+function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error62, path = []) => {
-    for (const issue2 of error62.issues) {
+  const processError = (error63, path = []) => {
+    for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
         issue2.errors.map((issues) => processError({ issues }, [...path, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
@@ -1650,14 +1680,14 @@ function formatError(error61, mapper = (issue2) => issue2.message) {
       }
     }
   };
-  processError(error61);
+  processError(error62);
   return fieldErrors;
 }
-function treeifyError(error61, mapper = (issue2) => issue2.message) {
+function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error62, path = []) => {
+  const processError = (error63, path = []) => {
     var _a3;
-    for (const issue2 of error62.issues) {
+    for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
         issue2.errors.map((issues) => processError({ issues }, [...path, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
@@ -1699,7 +1729,7 @@ function treeifyError(error61, mapper = (issue2) => issue2.message) {
       }
     }
   };
-  processError(error61);
+  processError(error62);
   return result;
 }
 function toDotPath(_path) {
@@ -1720,9 +1750,9 @@ function toDotPath(_path) {
   }
   return segs.join("");
 }
-function prettifyError(error61) {
+function prettifyError(error62) {
   const lines2 = [];
-  const issues = [...error61.issues].sort((a, b) => (a.path ?? []).length - (b.path ?? []).length);
+  const issues = [...error62.issues].sort((a, b) => (a.path ?? []).length - (b.path ?? []).length);
   for (const issue2 of issues) {
     lines2.push(`\u2716 ${issue2.message}`);
     if (issue2.path?.length)
@@ -1774,33 +1804,50 @@ var _safeParse = (_Err) => (schema, value, _ctx) => {
   if (result instanceof Promise) {
     throw new $ZodAsyncError();
   }
-  return result.issues.length ? {
-    success: false,
-    error: new (_Err ?? $ZodError)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())))
-  } : { success: true, data: result.value };
+  return result.issues.length ? failure(_Err, result.issues, ctx) : { success: true, data: result.value };
 };
 var safeParse = /* @__PURE__ */ _safeParse($ZodRealError);
+function failure(Err, issues, ctx) {
+  let error62;
+  return {
+    success: false,
+    get error() {
+      if (!error62) {
+        error62 = new Err(issues.map((iss) => finalizeIssue(iss, ctx, config())));
+        issues = void 0;
+        ctx = void 0;
+      }
+      return error62;
+    },
+    set error(e) {
+      error62 = e;
+      issues = void 0;
+      ctx = void 0;
+    }
+  };
+}
 var _safeParseAsync = (_Err) => async (schema, value, _ctx) => {
   const ctx = _ctx ? { ..._ctx, async: true } : { async: true };
   let result = schema._zod.run({ value, issues: [] }, ctx);
   if (result instanceof Promise)
     result = await result;
-  return result.issues.length ? {
-    success: false,
-    error: new _Err(result.issues.map((iss) => finalizeIssue(iss, ctx, config())))
-  } : { success: true, data: result.value };
+  return result.issues.length ? failure(_Err, result.issues, ctx) : { success: true, data: result.value };
 };
 var safeParseAsync = /* @__PURE__ */ _safeParseAsync($ZodRealError);
 var COMPILE_INVALID = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
 var COMPILE_FALLBACK = /* @__PURE__ */ Symbol.for("zod.compile.fallback");
 var validate = ((schema, value, _ctx) => {
   const validator = schema._zod.bag.validator;
-  if (validator !== void 0 && validator(value) !== COMPILE_INVALID)
-    return true;
+  if (validator !== void 0) {
+    if (validator(value) !== COMPILE_INVALID)
+      return true;
+    if (validator.definite === true && _ctx === void 0)
+      return false;
+  }
   return validateFallback(schema, value, _ctx);
 });
 function validateFallback(schema, value, _ctx) {
-  const ctx = _ctx ? { ..._ctx, async: false } : { async: false };
+  const ctx = _ctx ? { ..._ctx, async: false, abortEarly: true } : { async: false, abortEarly: true };
   const fallbackRun = schema._zod.bag.fallbackRun;
   let result;
   if (fallbackRun) {
@@ -1815,7 +1862,7 @@ function validateFallback(schema, value, _ctx) {
   return result.issues.length === 0;
 }
 var validateAsync = async (schema, value, _ctx) => {
-  const ctx = _ctx ? { ..._ctx, async: true } : { async: true };
+  const ctx = _ctx ? { ..._ctx, async: true, abortEarly: true } : { async: true, abortEarly: true };
   let result = schema._zod.run({ value, issues: [] }, ctx);
   if (result instanceof Promise)
     result = await result;
@@ -1877,6 +1924,7 @@ var safeDecodeAsync = /* @__PURE__ */ _safeDecodeAsync($ZodRealError);
 // ../node_modules/zod/v4/core/regexes.js
 var regexes_exports = {};
 __export(regexes_exports, {
+  anyString: () => anyString,
   base64: () => base64,
   base64url: () => base64url,
   bigint: () => bigint,
@@ -1887,6 +1935,7 @@ __export(regexes_exports, {
   creditCard: () => creditCard,
   cuid: () => cuid,
   cuid2: () => cuid2,
+  currencyCode: () => currencyCode,
   date: () => date,
   datetime: () => datetime,
   domain: () => domain,
@@ -1900,6 +1949,7 @@ __export(regexes_exports, {
   hostname: () => hostname,
   html5Email: () => html5Email,
   httpProtocol: () => httpProtocol,
+  iban: () => iban,
   idnEmail: () => idnEmail,
   integer: () => integer,
   ipv4: () => ipv4,
@@ -1959,13 +2009,13 @@ var uuid = (version2) => {
 var uuid4 = /* @__PURE__ */ uuid(4);
 var uuid6 = /* @__PURE__ */ uuid(6);
 var uuid7 = /* @__PURE__ */ uuid(7);
-var email = /^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
+var email = /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
 var html5Email = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 var rfc5322Email = /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
 var unicodeEmail = /^[^\s@"]{1,64}@[^\s@]{1,255}$/u;
 var idnEmail = unicodeEmail;
 var browserEmail = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
-var _emoji = `^[\\p{Extended_Pictographic}\\p{Emoji_Component}]+$`;
+var _emoji = `^(?=[\\s\\S]*[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\u20E3])[\\p{Extended_Pictographic}\\p{Emoji_Component}]+$`;
 function emoji() {
   return new RegExp(_emoji, "u");
 }
@@ -1978,12 +2028,14 @@ var mac = (delimiter2) => {
 var cidrv4 = /^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\/([0-9]|[1-2][0-9]|3[0-2])$/;
 var cidrv6 = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$/;
 var base64 = /^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$/;
-var base64url = /^[A-Za-z0-9_-]*$/;
+var base64url = /^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{2,3})?$/;
 var hostname = /^(?=.{1,253}\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\.?$/;
 var domain = /^(?=.{1,253}$)([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
 var httpProtocol = /^https?$/;
 var e164 = /^\+[1-9]\d{6,14}$/;
 var creditCard = /^\d(?:[ -]?\d){11,18}$/;
+var currencyCode = /^(?:AED|AFN|ALL|AMD|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BHD|BIF|BMD|BND|BOB|BOV|BRL|BSD|BTN|BWP|BYN|BZD|CAD|CDF|CHE|CHF|CHW|CLF|CLP|CNY|COP|COU|CRC|CUP|CVE|CZK|DJF|DKK|DOP|DZD|EGP|ERN|ETB|EUR|FJD|FKP|GBP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HTG|HUF|IDR|ILS|INR|IQD|IRR|ISK|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MXV|MYR|MZN|NAD|NGN|NIO|NOK|NPR|NZD|OMR|PAB|PEN|PGK|PHP|PKR|PLN|PYG|QAR|RON|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SEK|SGD|SHP|SLE|SOS|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|USD|USN|UYI|UYU|UYW|UZS|VED|VES|VND|VUV|WST|XAD|XAF|XAG|XAU|XBA|XBB|XBC|XBD|XCD|XCG|XDR|XOF|XPD|XPF|XPT|XSU|XTS|XUA|XXX|YER|ZAR|ZMW|ZWG)$/;
+var iban = /^[A-Z]{2}(?!00|01|99)\d{2}[A-Z0-9]{11,30}$/;
 var dateSource = `(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))`;
 function anchor(source2) {
   return new RegExp(`^${source2}$`);
@@ -2005,6 +2057,7 @@ function datetime(args) {
   const timeRegex = args.local ? `${qualified}|${timeSource({ precision: args.precision })}` : qualified;
   return new RegExp(`^${dateSource}T(?:${timeRegex})$`);
 }
+var anyString = /^[\s\S]{0,}$/;
 var string = (params) => {
   const regex = params ? `[\\s\\S]{${params?.minimum ?? 0},${params?.maximum ?? ""}}` : `[\\s\\S]*`;
   return new RegExp(`^${regex}$`);
@@ -2063,16 +2116,6 @@ var numericOriginMap = {
 var $ZodCheckLessThan = /* @__PURE__ */ $constructor("$ZodCheckLessThan", (inst, def) => {
   $ZodCheck.init(inst, def);
   const origin = numericOriginMap[typeof def.value];
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    const curr = (def.inclusive ? bag.maximum : bag.exclusiveMaximum) ?? Number.POSITIVE_INFINITY;
-    if (def.value < curr) {
-      if (def.inclusive)
-        bag.maximum = def.value;
-      else
-        bag.exclusiveMaximum = def.value;
-    }
-  });
   inst._zod.check = (payload) => {
     if (def.inclusive ? payload.value <= def.value : payload.value < def.value) {
       return;
@@ -2091,16 +2134,6 @@ var $ZodCheckLessThan = /* @__PURE__ */ $constructor("$ZodCheckLessThan", (inst,
 var $ZodCheckGreaterThan = /* @__PURE__ */ $constructor("$ZodCheckGreaterThan", (inst, def) => {
   $ZodCheck.init(inst, def);
   const origin = numericOriginMap[typeof def.value];
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    const curr = (def.inclusive ? bag.minimum : bag.exclusiveMinimum) ?? Number.NEGATIVE_INFINITY;
-    if (def.value > curr) {
-      if (def.inclusive)
-        bag.minimum = def.value;
-      else
-        bag.exclusiveMinimum = def.value;
-    }
-  });
   inst._zod.check = (payload) => {
     if (def.inclusive ? payload.value >= def.value : payload.value > def.value) {
       return;
@@ -2118,10 +2151,6 @@ var $ZodCheckGreaterThan = /* @__PURE__ */ $constructor("$ZodCheckGreaterThan", 
 });
 var $ZodCheckMultipleOf = /* @__PURE__ */ $constructor("$ZodCheckMultipleOf", (inst, def) => {
   $ZodCheck.init(inst, def);
-  inst._zod.onattach.push((inst2) => {
-    var _a3;
-    (_a3 = inst2._zod.bag).multipleOf ?? (_a3.multipleOf = def.value);
-  });
   inst._zod.check = (payload) => {
     if (typeof payload.value !== typeof def.value)
       throw new Error("Cannot mix number and bigint in multiple_of check.");
@@ -2147,14 +2176,6 @@ var $ZodCheckNumberFormat = /* @__PURE__ */ $constructor("$ZodCheckNumberFormat"
   const isInt = def.format?.includes("int");
   const origin = isInt ? "int" : "number";
   const [minimum, maximum] = NUMBER_FORMAT_RANGES[def.format];
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    bag.format = def.format;
-    bag.minimum = minimum;
-    bag.maximum = maximum;
-    if (isInt)
-      bag.pattern = integer;
-  });
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     if (isInt) {
@@ -2223,12 +2244,6 @@ var $ZodCheckNumberFormat = /* @__PURE__ */ $constructor("$ZodCheckNumberFormat"
 var $ZodCheckBigIntFormat = /* @__PURE__ */ $constructor("$ZodCheckBigIntFormat", (inst, def) => {
   $ZodCheck.init(inst, def);
   const [minimum, maximum] = BIGINT_FORMAT_RANGES[def.format];
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    bag.format = def.format;
-    bag.minimum = minimum;
-    bag.maximum = maximum;
-  });
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     if (input2 < minimum) {
@@ -2259,11 +2274,6 @@ var $ZodCheckMaxSize = /* @__PURE__ */ $constructor("$ZodCheckMaxSize", (inst, d
   var _a3;
   $ZodCheck.init(inst, def);
   (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasSize);
-  inst._zod.onattach.push((inst2) => {
-    const curr = inst2._zod.bag.maximum ?? Number.POSITIVE_INFINITY;
-    if (def.maximum < curr)
-      inst2._zod.bag.maximum = def.maximum;
-  });
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const size = input2.size;
@@ -2284,11 +2294,6 @@ var $ZodCheckMinSize = /* @__PURE__ */ $constructor("$ZodCheckMinSize", (inst, d
   var _a3;
   $ZodCheck.init(inst, def);
   (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasSize);
-  inst._zod.onattach.push((inst2) => {
-    const curr = inst2._zod.bag.minimum ?? Number.NEGATIVE_INFINITY;
-    if (def.minimum > curr)
-      inst2._zod.bag.minimum = def.minimum;
-  });
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const size = input2.size;
@@ -2309,12 +2314,6 @@ var $ZodCheckSizeEquals = /* @__PURE__ */ $constructor("$ZodCheckSizeEquals", (i
   var _a3;
   $ZodCheck.init(inst, def);
   (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasSize);
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    bag.minimum = def.size;
-    bag.maximum = def.size;
-    bag.size = def.size;
-  });
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const size = input2.size;
@@ -2336,11 +2335,6 @@ var $ZodCheckMaxLength = /* @__PURE__ */ $constructor("$ZodCheckMaxLength", (ins
   var _a3;
   $ZodCheck.init(inst, def);
   (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasLength);
-  inst._zod.onattach.push((inst2) => {
-    const curr = inst2._zod.bag.maximum ?? Number.POSITIVE_INFINITY;
-    if (def.maximum < curr)
-      inst2._zod.bag.maximum = def.maximum;
-  });
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
@@ -2363,11 +2357,6 @@ var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (ins
   var _a3;
   $ZodCheck.init(inst, def);
   (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasLength);
-  inst._zod.onattach.push((inst2) => {
-    const curr = inst2._zod.bag.minimum ?? Number.NEGATIVE_INFINITY;
-    if (def.minimum > curr)
-      inst2._zod.bag.minimum = def.minimum;
-  });
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
@@ -2390,12 +2379,6 @@ var $ZodCheckLengthEquals = /* @__PURE__ */ $constructor("$ZodCheckLengthEquals"
   var _a3;
   $ZodCheck.init(inst, def);
   (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasLength);
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    bag.minimum = def.length;
-    bag.maximum = def.length;
-    bag.length = def.length;
-  });
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
@@ -2418,14 +2401,6 @@ var $ZodCheckLengthEquals = /* @__PURE__ */ $constructor("$ZodCheckLengthEquals"
 var $ZodCheckStringFormat = /* @__PURE__ */ $constructor("$ZodCheckStringFormat", (inst, def) => {
   var _a3, _b;
   $ZodCheck.init(inst, def);
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    bag.format = def.format;
-    if (def.pattern) {
-      bag.patterns ?? (bag.patterns = /* @__PURE__ */ new Set());
-      bag.patterns.add(def.pattern);
-    }
-  });
   if (def.pattern)
     (_a3 = inst._zod).check ?? (_a3.check = (payload) => {
       def.pattern.lastIndex = 0;
@@ -2475,11 +2450,6 @@ var $ZodCheckIncludes = /* @__PURE__ */ $constructor("$ZodCheckIncludes", (inst,
   const escapedRegex = escapeRegex(def.includes);
   const pattern = new RegExp(typeof def.position === "number" ? `^.{${def.position},}${escapedRegex}` : escapedRegex);
   def.pattern = pattern;
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    bag.patterns ?? (bag.patterns = /* @__PURE__ */ new Set());
-    bag.patterns.add(pattern);
-  });
   inst._zod.check = (payload) => {
     if (payload.value.includes(def.includes, def.position))
       return;
@@ -2498,11 +2468,6 @@ var $ZodCheckStartsWith = /* @__PURE__ */ $constructor("$ZodCheckStartsWith", (i
   $ZodCheck.init(inst, def);
   const pattern = new RegExp(`^${escapeRegex(def.prefix)}.*`);
   def.pattern ?? (def.pattern = pattern);
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    bag.patterns ?? (bag.patterns = /* @__PURE__ */ new Set());
-    bag.patterns.add(pattern);
-  });
   inst._zod.check = (payload) => {
     if (payload.value.startsWith(def.prefix))
       return;
@@ -2521,11 +2486,6 @@ var $ZodCheckEndsWith = /* @__PURE__ */ $constructor("$ZodCheckEndsWith", (inst,
   $ZodCheck.init(inst, def);
   const pattern = new RegExp(`.*${escapeRegex(def.suffix)}$`);
   def.pattern ?? (def.pattern = pattern);
-  inst._zod.onattach.push((inst2) => {
-    const bag = inst2._zod.bag;
-    bag.patterns ?? (bag.patterns = /* @__PURE__ */ new Set());
-    bag.patterns.add(pattern);
-  });
   inst._zod.check = (payload) => {
     if (payload.value.endsWith(def.suffix))
       return;
@@ -2559,12 +2519,37 @@ var $ZodCheckProperty = /* @__PURE__ */ $constructor("$ZodCheckProperty", (inst,
     return;
   };
 });
+var $ZodCheckProperties = /* @__PURE__ */ $constructor("$ZodCheckProperties", (inst, def) => {
+  $ZodCheck.init(inst, def);
+  hide(inst, Symbol.iterator, function* () {
+    yield inst;
+  });
+  let entries;
+  inst._zod.check = (payload) => {
+    if (payload.value == null) {
+      payload.issues.push({ expected: "object", code: "invalid_type", input: payload.value, inst });
+      return void 0;
+    }
+    entries ?? (entries = Reflect.ownKeys(def.shape).map((key) => [key, def.shape[key]]));
+    const input2 = payload.value;
+    let proms;
+    for (const [key, schema] of entries) {
+      const result = schema._zod.run({ value: input2[key], issues: [] }, {});
+      if (result instanceof Promise) {
+        proms ?? (proms = []);
+        proms.push(result.then((result2) => handleCheckPropertyResult(result2, payload, key)));
+      } else {
+        handleCheckPropertyResult(result, payload, key);
+      }
+    }
+    if (proms)
+      return Promise.all(proms).then(() => void 0);
+    return void 0;
+  };
+});
 var $ZodCheckMimeType = /* @__PURE__ */ $constructor("$ZodCheckMimeType", (inst, def) => {
   $ZodCheck.init(inst, def);
   const mimeSet = new Set(def.mime);
-  inst._zod.onattach.push((inst2) => {
-    inst2._zod.bag.mime = def.mime;
-  });
   inst._zod.check = (payload) => {
     if (mimeSet.has(payload.value.type))
       return;
@@ -2592,10 +2577,14 @@ var Doc = class {
     this.args = args;
     this.closed = closed;
   }
+  // the compiler catches a child's throw and keeps writing into this doc, so the indent has to unwind with it
   indented(fn) {
     this.indent += 1;
-    fn(this);
-    this.indent -= 1;
+    try {
+      fn(this);
+    } finally {
+      this.indent -= 1;
+    }
   }
   write(arg) {
     if (typeof arg === "function") {
@@ -2624,8 +2613,8 @@ ${content.join("\n")}
 // ../node_modules/zod/v4/core/versions.js
 var version = {
   major: 4,
-  minor: 5,
-  patch: 4
+  minor: 6,
+  patch: 7
 };
 
 // ../node_modules/zod/v4/core/schemas.js
@@ -2738,15 +2727,22 @@ var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
     own(this, "~standard", value);
   }
 });
-var toStandardResult = (r) => r.success ? { value: r.data } : { issues: r.error?.issues };
+var toStandardResult = (r, ctx) => r.issues.length ? { issues: r.issues.map((iss) => finalizeIssue(iss, ctx, config())) } : { value: r.value };
+async function validateAsync2(inst, value) {
+  const ctx = { async: true };
+  return toStandardResult(await inst._zod.run({ value, issues: [] }, ctx), ctx);
+}
 function standardProps(inst) {
   return {
     validate: (value) => {
+      const ctx = { async: false };
       try {
-        return toStandardResult(safeParse(inst, value));
+        const r = inst._zod.run({ value, issues: [] }, ctx);
+        if (!(r instanceof Promise))
+          return toStandardResult(r, ctx);
       } catch (_) {
-        return safeParseAsync(inst, value).then(toStandardResult);
       }
+      return validateAsync2(inst, value);
     },
     vendor: "zod",
     version: 1
@@ -2754,7 +2750,7 @@ function standardProps(inst) {
 }
 var $ZodString = /* @__PURE__ */ $constructor("$ZodString", (inst, def) => {
   $ZodType.init(inst, def);
-  inst._zod.pattern = [...inst?._zod.bag?.patterns ?? []].pop() ?? string(inst._zod.bag);
+  inst._zod.pattern = def.pattern ?? anyString;
   inst._zod.parse = (payload, _) => {
     if (def.coerce)
       try {
@@ -2806,11 +2802,32 @@ var $ZodEmail = /* @__PURE__ */ $constructor("$ZodEmail", (inst, def) => {
 });
 var URL_BAD_FORMAT = 1;
 var URL_UNPARSEABLE = 2;
+function canParseURL(input2) {
+  try {
+    if (typeof URL !== "undefined" && typeof URL.canParse === "function")
+      return URL.canParse(input2);
+    new URL(input2);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function validateURL(trimmed, def) {
+  if (!("normalize" in def) && !("hostname" in def) && !("protocol" in def)) {
+    return canParseURL(trimmed) || URL_UNPARSEABLE;
+  }
+  return parseURLObject(trimmed, def);
+}
 function parseURLObject(trimmed, def) {
   if (!def.normalize && def.protocol?.source === httpProtocol.source && !/^https?:\/\//i.test(trimmed)) {
     return URL_BAD_FORMAT;
   }
   try {
+    if (typeof URL !== "undefined") {
+      const URLStatic = URL;
+      if (typeof URLStatic.parse === "function")
+        return URLStatic.parse(trimmed) ?? URL_UNPARSEABLE;
+    }
     return new URL(trimmed);
   } catch {
     return URL_UNPARSEABLE;
@@ -2833,7 +2850,7 @@ var $ZodURL = /* @__PURE__ */ $constructor("$ZodURL", (inst, def) => {
   inst._zod.check = (payload) => {
     try {
       const trimmed = payload.value.trim();
-      const url2 = parseURLObject(trimmed, def);
+      const url2 = validateURL(trimmed, def);
       if (url2 === URL_BAD_FORMAT) {
         payload.issues.push({
           code: "invalid_format",
@@ -2853,6 +2870,10 @@ var $ZodURL = /* @__PURE__ */ $constructor("$ZodURL", (inst, def) => {
           inst,
           continue: !def.abort
         });
+        return;
+      }
+      if (url2 === true) {
+        payload.value = stripTabAndNewline(trimmed);
         return;
       }
       if (def.hostname && !urlHostnameOk(url2, def.hostname)) {
@@ -2923,12 +2944,6 @@ var $ZodKSUID = /* @__PURE__ */ $constructor("$ZodKSUID", (inst, def) => {
 var $ZodISODateTime = /* @__PURE__ */ $constructor("$ZodISODateTime", (inst, def) => {
   def.pattern ?? (def.pattern = datetime(def));
   $ZodStringFormat.init(inst, def);
-  if (def.local || def.precision === -1) {
-    inst._zod.bag.laxFormat = true;
-    inst._zod.onattach.push((s) => {
-      s._zod.bag.laxFormat = true;
-    });
-  }
 });
 var $ZodISODate = /* @__PURE__ */ $constructor("$ZodISODate", (inst, def) => {
   def.pattern ?? (def.pattern = date);
@@ -2945,23 +2960,16 @@ var $ZodISODuration = /* @__PURE__ */ $constructor("$ZodISODuration", (inst, def
 var $ZodIPv4 = /* @__PURE__ */ $constructor("$ZodIPv4", (inst, def) => {
   def.pattern ?? (def.pattern = ipv4);
   $ZodStringFormat.init(inst, def);
-  inst._zod.bag.format = `ipv4`;
 });
 var ipv6Alphabet = /^[0-9a-fA-F:.]+$/;
 function isValidIPv6(value) {
   if (!ipv6Alphabet.test(value))
     return false;
-  try {
-    new URL(`http://[${value}]`);
-    return true;
-  } catch {
-    return false;
-  }
+  return canParseURL(`http://[${value}]`);
 }
 var $ZodIPv6 = /* @__PURE__ */ $constructor("$ZodIPv6", (inst, def) => {
   def.pattern ?? (def.pattern = ipv6);
   $ZodStringFormat.init(inst, def);
-  inst._zod.bag.format = `ipv6`;
   inst._zod.check = (payload) => {
     if (!isValidIPv6(payload.value)) {
       payload.issues.push({
@@ -2977,7 +2985,6 @@ var $ZodIPv6 = /* @__PURE__ */ $constructor("$ZodIPv6", (inst, def) => {
 var $ZodMAC = /* @__PURE__ */ $constructor("$ZodMAC", (inst, def) => {
   def.pattern ?? (def.pattern = mac(def.delimiter));
   $ZodStringFormat.init(inst, def);
-  inst._zod.bag.format = `mac`;
 });
 var $ZodCIDRv4 = /* @__PURE__ */ $constructor("$ZodCIDRv4", (inst, def) => {
   def.pattern ?? (def.pattern = cidrv4);
@@ -3026,10 +3033,10 @@ function isValidBase64(data) {
     return false;
   }
 }
+var base64Charset = /^[0-9a-zA-Z+/]*={0,2}$/;
 var $ZodBase64 = /* @__PURE__ */ $constructor("$ZodBase64", (inst, def) => {
-  def.pattern ?? (def.pattern = base64);
+  def.pattern ?? (def.pattern = base64Charset);
   $ZodStringFormat.init(inst, def);
-  inst._zod.bag.contentEncoding = "base64";
   inst._zod.check = (payload) => {
     if (isValidBase64(payload.value))
       return;
@@ -3042,17 +3049,17 @@ var $ZodBase64 = /* @__PURE__ */ $constructor("$ZodBase64", (inst, def) => {
     });
   };
 });
+var base64urlCharset = /^[A-Za-z0-9_-]*$/;
 function isValidBase64URL(data) {
-  if (!base64url.test(data))
+  if (!base64urlCharset.test(data))
     return false;
   const base643 = data.replace(/[-_]/g, (c) => c === "-" ? "+" : "/");
   const padded = base643.padEnd(Math.ceil(base643.length / 4) * 4, "=");
   return isValidBase64(padded);
 }
 var $ZodBase64URL = /* @__PURE__ */ $constructor("$ZodBase64URL", (inst, def) => {
-  def.pattern ?? (def.pattern = base64url);
+  def.pattern ?? (def.pattern = base64urlCharset);
   $ZodStringFormat.init(inst, def);
-  inst._zod.bag.contentEncoding = "base64url";
   inst._zod.check = (payload) => {
     if (isValidBase64URL(payload.value))
       return;
@@ -3075,7 +3082,7 @@ function isLuhnAlgo(digits) {
   let bit = 1;
   let sum = 0;
   while (length) {
-    const value = +digits[--length];
+    const value = digits.charCodeAt(--length) - 48;
     bit ^= 1;
     sum += bit ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][value] : value;
   }
@@ -3095,6 +3102,39 @@ var $ZodCreditCard = /* @__PURE__ */ $constructor("$ZodCreditCard", (inst, def) 
     payload.issues.push({
       code: "invalid_format",
       format: "credit_card",
+      input: payload.value,
+      inst,
+      continue: !def.abort
+    });
+  };
+});
+function isIso7064Mod97(iban3) {
+  let remainder = 0;
+  const len = iban3.length;
+  for (let i = 4; i < len; i++) {
+    const code = iban3.charCodeAt(i);
+    remainder = (code >= 65 ? remainder * 100 + (code - 55) : remainder * 10 + (code - 48)) % 97;
+  }
+  for (let i = 0; i < 4; i++) {
+    const code = iban3.charCodeAt(i);
+    remainder = (code >= 65 ? remainder * 100 + (code - 55) : remainder * 10 + (code - 48)) % 97;
+  }
+  return remainder === 1;
+}
+function isValidIBAN(input2) {
+  if (!iban.test(input2))
+    return false;
+  return isIso7064Mod97(input2);
+}
+var $ZodIBAN = /* @__PURE__ */ $constructor("$ZodIBAN", (inst, def) => {
+  def.pattern ?? (def.pattern = iban);
+  $ZodStringFormat.init(inst, def);
+  inst._zod.check = (payload) => {
+    if (isValidIBAN(payload.value))
+      return;
+    payload.issues.push({
+      code: "invalid_format",
+      format: "iban",
       input: payload.value,
       inst,
       continue: !def.abort
@@ -3151,7 +3191,7 @@ var $ZodCustomStringFormat = /* @__PURE__ */ $constructor("$ZodCustomStringForma
 });
 var $ZodNumber = /* @__PURE__ */ $constructor("$ZodNumber", (inst, def) => {
   $ZodType.init(inst, def);
-  inst._zod.pattern = inst._zod.bag.pattern ?? number;
+  inst._zod.pattern = number;
   inst._zod.parse = (payload, _ctx) => {
     if (def.coerce)
       try {
@@ -3330,6 +3370,31 @@ var $ZodDate = /* @__PURE__ */ $constructor("$ZodDate", (inst, def) => {
     return payload;
   };
 });
+function capSize(inst, size) {
+  const caps = sizeCaps(inst._zod.def.checks);
+  if (!caps.length)
+    return;
+  const cap = Math.min(...caps.map((c) => c[0]));
+  const parse3 = inst._zod.parse;
+  inst._zod.parse = (payload, ctx) => {
+    const n = size(payload.value);
+    if (n > cap && !ctx?.skipChecks && ctx?.direction !== "backward") {
+      for (const [max, ch] of sizeCaps(inst._zod.def.checks)) {
+        if (n > max && ch._zod.def.when(payload)) {
+          const start = payload.issues.length;
+          ch._zod.check(payload);
+          payload.issues[start].continue = false;
+          attachSchema(payload.issues, start, inst);
+          return payload;
+        }
+      }
+    }
+    return parse3(payload, ctx);
+  };
+}
+var arraySize = (input2) => Array.isArray(input2) ? input2.length : -1;
+var mapSize = (input2) => input2 instanceof Map ? input2.size : -1;
+var setSize = (input2) => input2 instanceof Set ? input2.size : -1;
 function handleArrayResult(result, final, index) {
   if (result.issues.length) {
     final.issues.push(...prefixIssues(index, result.issues));
@@ -3353,6 +3418,7 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
     }
     payload.value = memo2 ? memo2.alloc(inst, payload, Array(input2.length), ctx) : Array(input2.length);
     const proms = [];
+    const abortEarly = ctx?.abortEarly;
     for (let i = 0; i < input2.length; i++) {
       const item = input2[i];
       const result = def.element._zod.run({
@@ -3363,6 +3429,8 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
         proms.push(result.then((result2) => handleArrayResult(result2, payload, i)));
       } else {
         handleArrayResult(result, payload, i);
+        if (abortEarly && result.issues.length !== 0 && aborted(result))
+          break;
       }
     }
     if (proms.length) {
@@ -3370,6 +3438,7 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
     }
     return payload;
   };
+  capSize(inst, arraySize);
 });
 function handlePropertyResult(result, final, key, input2, optin, optout) {
   const isPresent = key in input2;
@@ -3395,7 +3464,7 @@ function handlePropertyResult(result, final, key, input2, optin, optout) {
     return;
   }
   if (result.value === void 0) {
-    if (isPresent) {
+    if (isPresent || optin === "defaulted" && !isOptionalOut) {
       final.value[key] = void 0;
     }
   } else {
@@ -3424,14 +3493,20 @@ function normalizeDef(def) {
     optionalKeys: new Set(okeys)
   };
 }
-function handleCatchall(proms, input2, payload, ctx, def, inst) {
+function handleCatchall(proms, input2, payload, ctx, def, inst, abortEarly) {
   const unrecognized = [];
   const keySet = def.keySet;
   const _catchall = def.catchall._zod;
   const t2 = _catchall.def.type;
   const optin = _catchall.optin;
   const optout = _catchall.optout;
+  let seen = 0;
   for (const key in input2) {
+    if (abortEarly && payload.issues.length !== seen) {
+      if (aborted(payload, seen))
+        break;
+      seen = payload.issues.length;
+    }
     if (keySet.has(key))
       continue;
     if (key === "__proto__") {
@@ -3466,23 +3541,19 @@ function handleCatchall(proms, input2, payload, ctx, def, inst) {
     return payload;
   });
 }
-var propShapes = /* @__PURE__ */ new WeakMap();
 var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
   $ZodType.init(inst, def);
   const desc = Object.getOwnPropertyDescriptor(def, "shape");
-  if (!desc?.get) {
-    const sh = def.shape;
-    propShapes.set(def, sh);
-    Object.defineProperty(def, "shape", {
-      get: () => {
-        const newSh = { ...sh };
-        Object.defineProperty(def, "shape", {
-          value: newSh
-        });
-        propShapes.set(def, newSh);
-        return newSh;
-      }
-    });
+  const sh = desc?.get ? desc.get.raw : def.shape ?? {};
+  if (sh) {
+    const get = () => {
+      const newSh = { ...sh };
+      Object.defineProperty(def, "shape", { value: newSh });
+      get.raw = newSh;
+      return newSh;
+    };
+    get.raw = sh;
+    Object.defineProperty(def, "shape", { get });
   }
   const _normalized = cached(() => normalizeDef(def));
   defineLazyInternal(inst, "propValues", (zod) => {
@@ -3522,7 +3593,14 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
     const proms = [];
     const shape = value.shape;
+    const abortEarly = ctx?.abortEarly;
+    let seen = payload.issues.length;
     for (const key of value.allKeys) {
+      if (abortEarly && payload.issues.length !== seen) {
+        if (aborted(payload, seen))
+          break;
+        seen = payload.issues.length;
+      }
       if (key === "__proto__")
         continue;
       const el = shape[key];
@@ -3538,7 +3616,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     if (!catchall) {
       return proms.length ? Promise.all(proms).then(() => payload) : payload;
     }
-    return handleCatchall(proms, input2, payload, ctx, _normalized.value, inst);
+    return handleCatchall(proms, input2, payload, ctx, _normalized.value, inst, abortEarly === true);
   };
 });
 var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) => {
@@ -3552,10 +3630,16 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
     const doc = new Doc(["payload", "ctx"], { shape, inst, memo: memo2, syms });
     const parseStr = (k) => `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
     const prefixStr = (id, k) => `
+          let ${id}_ab = false;
           for (let i = 0; i < ${id}.issues.length; i++) {
             const iss = ${id}.issues[i];
             iss.path = iss.path ? [${k}, ...iss.path] : [${k}];
             payload.issues.push(iss);
+            if (iss.continue !== true) ${id}_ab = true;
+          }
+          if (${id}_ab && ctx && ctx.abortEarly) {
+            payload.value = newResult;
+            return payload;
           }`;
     doc.write(`const input = payload.value;`);
     const ids = /* @__PURE__ */ Object.create(null);
@@ -3601,6 +3685,10 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
             input: undefined,
             path: [${k}]
           });
+          if (ctx && ctx.abortEarly) {
+            payload.value = newResult;
+            return payload;
+          }
         }
 
         if (${id}_present) {
@@ -3612,16 +3700,16 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
         doc.write(`
         if (${id}.issues.length) {${prefixStr(id, k)}
         }
-        
-        if (${id}.value === undefined) {
-          if (${isPresent}) {
-            newResult[${k}] = undefined;
-          }
+      `);
+        if (optin === "defaulted") {
+          doc.write(`newResult[${k}] = ${id}.value;`);
         } else {
+          doc.write(`
+        if (${id}.value !== undefined || ${isPresent}) {
           newResult[${k}] = ${id}.value;
         }
-
       `);
+        }
       }
     }
     doc.write(`payload.value = newResult;`);
@@ -3653,7 +3741,7 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
       payload = fastpass(payload, ctx);
       if (!catchall)
         return payload;
-      return handleCatchall([], input2, payload, ctx, value, inst);
+      return handleCatchall([], input2, payload, ctx, value, inst, ctx?.abortEarly === true);
     }
     return superParse(payload, ctx);
   };
@@ -3785,16 +3873,31 @@ function getDiscriminatedOption(union2, value) {
   const internals = union2._zod;
   let map2 = internals.bag.optionsMap;
   if (!map2) {
-    map2 = /* @__PURE__ */ new Map();
-    const { options, discriminator } = internals.def;
-    for (const option of options) {
-      for (const v of option._zod.propValues?.[discriminator] ?? [])
-        if (!map2.has(v))
-          map2.set(v, option);
-    }
+    map2 = discriminatorMap(internals.def);
     internals.bag.optionsMap = map2;
   }
-  return map2.get(value);
+  const option = map2.get(value);
+  if (option === null)
+    throw new Error(`Ambiguous discriminator value "${String(value)}"`);
+  return option;
+}
+function discriminatorMap(def) {
+  const map2 = /* @__PURE__ */ new Map();
+  for (const option of def.options) {
+    const values = option._zod.propValues?.[def.discriminator];
+    if (!values || values.size === 0)
+      throw new Error(`Invalid discriminated union option at index "${def.options.indexOf(option)}"`);
+    for (const value of values) {
+      if (map2.has(value)) {
+        if (value !== void 0)
+          throw new Error(`Duplicate discriminator value "${String(value)}"`);
+        map2.set(value, null);
+      } else {
+        map2.set(value, option);
+      }
+    }
+  }
+  return map2;
 }
 var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnion", (inst, def) => {
   def.inclusive = false;
@@ -3802,10 +3905,13 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
   const _super = inst._zod.parse;
   defineLazyInternal(inst, "propValues", (zod) => {
     const propValues = {};
+    let undefinedCount = 0;
     for (const option of zod.def.options) {
       const pv = option._zod.propValues;
       if (!pv || Object.keys(pv).length === 0)
         throw new Error(`Invalid discriminated union option at index "${zod.def.options.indexOf(option)}"`);
+      if (pv[zod.def.discriminator]?.has(void 0))
+        undefinedCount++;
       for (const [k, v] of Object.entries(pv)) {
         if (!Object.prototype.hasOwnProperty.call(propValues, k)) {
           assignProp(propValues, k, /* @__PURE__ */ new Set());
@@ -3815,30 +3921,17 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
         }
       }
     }
+    if (!zod.def.unionFallback && undefinedCount > 1)
+      propValues[zod.def.discriminator]?.delete(void 0);
     return propValues;
   });
   def.options.forEach((option, i) => {
-    const propShape = propShapes.get(option._zod.def);
+    const propShape = rawShape(option._zod.def);
     if (propShape && !Object.prototype.hasOwnProperty.call(propShape, def.discriminator)) {
       throw new Error(`Invalid discriminated union option at index "${i}"`);
     }
   });
-  const disc = cached(() => {
-    const opts = def.options;
-    const map2 = /* @__PURE__ */ new Map();
-    for (const o of opts) {
-      const values = o._zod.propValues?.[def.discriminator];
-      if (!values || values.size === 0)
-        throw new Error(`Invalid discriminated union option at index "${def.options.indexOf(o)}"`);
-      for (const v of values) {
-        if (map2.has(v)) {
-          throw new Error(`Duplicate discriminator value "${String(v)}"`);
-        }
-        map2.set(v, o);
-      }
-    }
-    return map2;
-  });
+  const disc = cached(() => discriminatorMap(def));
   inst._zod.parse = (payload, ctx) => {
     const input2 = payload.value;
     if (!isObject(input2)) {
@@ -3850,8 +3943,9 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
       });
       return payload;
     }
-    const opt = disc.value.get(input2?.[def.discriminator]);
-    if (opt) {
+    const value = input2?.[def.discriminator];
+    const opt = disc.value.get(value);
+    if (opt && (value !== void 0 || ctx.direction !== "backward")) {
       return opt._zod.run(payload, ctx);
     }
     if (def.unionFallback || ctx.direction === "backward") {
@@ -3862,7 +3956,7 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
       errors: [],
       note: "No matching discriminator",
       discriminator: def.discriminator,
-      options: Array.from(disc.value.keys()),
+      options: Array.from(disc.value.keys()).filter((value2) => disc.value.get(value2) !== null),
       input: input2,
       path: [def.discriminator],
       inst
@@ -4028,6 +4122,8 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
       }
     }
     const itemResults = new Array(items.length);
+    const abortEarly = def.rest ? ctx?.abortEarly : void 0;
+    let itemAborted = false;
     for (let i = 0; i < items.length; i++) {
       const r = items[i]._zod.run({ value: input2[i], issues: [] }, ctx);
       if (r instanceof Promise) {
@@ -4036,12 +4132,20 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
         }));
       } else {
         itemResults[i] = r;
+        if (abortEarly && !itemAborted && r.issues.length)
+          itemAborted = aborted(r);
       }
     }
-    if (def.rest) {
+    if (def.rest && !itemAborted) {
       let i = items.length - 1;
       const rest = input2.slice(items.length);
+      let seen = payload.issues.length;
       for (const el of rest) {
+        if (abortEarly && payload.issues.length !== seen) {
+          if (aborted(payload, seen))
+            break;
+          seen = payload.issues.length;
+        }
         i++;
         const result = def.rest._zod.run({ value: el, issues: [] }, ctx);
         if (result instanceof Promise) {
@@ -4269,7 +4373,14 @@ var $ZodMap = /* @__PURE__ */ $constructor("$ZodMap", (inst, def) => {
     }
     const proms = [];
     payload.value = memo2 ? memo2.alloc(inst, payload, /* @__PURE__ */ new Map(), ctx) : /* @__PURE__ */ new Map();
+    const abortEarly = ctx?.abortEarly;
+    let seen = payload.issues.length;
     for (const [key, value] of input2) {
+      if (abortEarly && payload.issues.length !== seen) {
+        if (aborted(payload, seen))
+          break;
+        seen = payload.issues.length;
+      }
       const keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
       const valueResult = def.valueType._zod.run({ value, issues: [] }, ctx);
       if (keyResult instanceof Promise || valueResult instanceof Promise) {
@@ -4284,6 +4395,7 @@ var $ZodMap = /* @__PURE__ */ $constructor("$ZodMap", (inst, def) => {
       return Promise.all(proms).then(() => payload);
     return payload;
   };
+  capSize(inst, mapSize);
 });
 function handleMapResult(keyResult, valueResult, final, key, input2, inst, ctx) {
   if (keyResult.issues.length) {
@@ -4332,7 +4444,14 @@ var $ZodSet = /* @__PURE__ */ $constructor("$ZodSet", (inst, def) => {
     }
     const proms = [];
     payload.value = memo2 ? memo2.alloc(inst, payload, /* @__PURE__ */ new Set(), ctx) : /* @__PURE__ */ new Set();
+    const abortEarly = ctx?.abortEarly;
+    let seen = payload.issues.length;
     for (const item of input2) {
+      if (abortEarly && payload.issues.length !== seen) {
+        if (aborted(payload, seen))
+          break;
+        seen = payload.issues.length;
+      }
       const result = def.valueType._zod.run({ value: item, issues: [] }, ctx);
       if (result instanceof Promise) {
         proms.push(result.then((result2) => handleSetResult(result2, payload)));
@@ -4343,6 +4462,7 @@ var $ZodSet = /* @__PURE__ */ $constructor("$ZodSet", (inst, def) => {
       return Promise.all(proms).then(() => payload);
     return payload;
   };
+  capSize(inst, setSize);
 });
 function handleSetResult(result, final) {
   if (result.issues.length) {
@@ -4355,8 +4475,10 @@ var $ZodEnum = /* @__PURE__ */ $constructor("$ZodEnum", (inst, def) => {
   const values = getEnumValues(def.entries);
   const valuesSet = new Set(values);
   inst._zod.values = valuesSet;
-  const patternValues = values.filter((k) => propertyKeyTypes.has(typeof k));
-  inst._zod.pattern = new RegExp(patternValues.length ? `^(${patternValues.map((o) => escapeRegex(o.toString())).join("|")})$` : "^[^\\s\\S]$");
+  defineLazyInternal(inst, "pattern", (zod) => {
+    const patternValues = getEnumValues(zod.def.entries).filter((k) => propertyKeyTypes.has(typeof k));
+    return new RegExp(patternValues.length ? `^(${patternValues.map((o) => escapeRegex(o.toString())).join("|")})$` : "^[^\\s\\S]$");
+  });
   inst._zod.parse = (payload, _ctx) => {
     const input2 = payload.value;
     if (valuesSet.has(input2)) {
@@ -4375,7 +4497,10 @@ var $ZodLiteral = /* @__PURE__ */ $constructor("$ZodLiteral", (inst, def) => {
   $ZodType.init(inst, def);
   const values = new Set(def.values);
   inst._zod.values = values;
-  inst._zod.pattern = new RegExp(def.values.length ? `^(${def.values.map((o) => typeof o === "string" ? escapeRegex(o) : o ? escapeRegex(o.toString()) : String(o)).join("|")})$` : "^[^\\s\\S]$");
+  defineLazyInternal(inst, "pattern", (zod) => {
+    const vals = zod.def.values;
+    return new RegExp(vals.length ? `^(${vals.map((o) => typeof o === "string" ? escapeRegex(o) : o ? escapeRegex(o.toString()) : String(o)).join("|")})$` : "^[^\\s\\S]$");
+  });
   inst._zod.parse = (payload, _ctx) => {
     const input2 = payload.value;
     if (values.has(input2)) {
@@ -4713,20 +4838,62 @@ function handleReadonlyResult(payload) {
     payload.value = Object.freeze(payload.value);
   return payload;
 }
+function leafPattern(schema) {
+  const def = schema._zod.def;
+  let pattern = def.pattern;
+  let isInt = !!def.format?.includes("int");
+  let minimum;
+  let maximum;
+  for (const ch of def.checks ?? []) {
+    const d = ch._zod.def;
+    if (d.pattern)
+      pattern = d.pattern;
+    isInt || (isInt = !!d.format?.includes("int"));
+    const lo = d.minimum ?? d.length;
+    const hi = d.maximum ?? d.length;
+    if (lo !== void 0 && (minimum === void 0 || lo > minimum))
+      minimum = lo;
+    if (hi !== void 0 && (maximum === void 0 || hi < maximum))
+      maximum = hi;
+  }
+  if (pattern)
+    return pattern.source;
+  if (minimum !== void 0 && maximum !== void 0 && minimum > maximum)
+    return "(?!)";
+  if (minimum !== void 0 || maximum !== void 0)
+    return string({ minimum, maximum }).source;
+  const own2 = schema._zod.pattern;
+  return (isInt && own2 === number ? integer : own2)?.source;
+}
+function partPattern(schema) {
+  const def = schema._zod.def;
+  const own2 = schema._zod.pattern?.source;
+  const inner = def.innerType ?? schema._zod.innerType;
+  if (inner) {
+    const before = inner._zod.pattern?.source;
+    const after = partPattern(inner);
+    if (own2 && before && after && after !== before) {
+      return own2.replace(cleanRegex(before), () => cleanRegex(after));
+    }
+    return own2;
+  }
+  if (def.options) {
+    const sources = def.options.map(partPattern);
+    if (sources.every(Boolean))
+      return `^(${sources.map((s) => cleanRegex(s)).join("|")})$`;
+  }
+  return leafPattern(schema);
+}
 var $ZodTemplateLiteral = /* @__PURE__ */ $constructor("$ZodTemplateLiteral", (inst, def) => {
   $ZodType.init(inst, def);
   const regexParts = [];
   for (const part of def.parts) {
     if (typeof part === "object" && part !== null) {
-      if (!part._zod.pattern) {
+      const source2 = partPattern(part);
+      if (!source2) {
         throw new Error(`Invalid template literal part, no pattern found: ${[...part._zod.traits].shift()}`);
       }
-      const source2 = part._zod.pattern instanceof RegExp ? part._zod.pattern.source : part._zod.pattern;
-      if (!source2)
-        throw new Error(`Invalid template literal part: ${part._zod.traits}`);
-      const start = source2.startsWith("^") ? 1 : 0;
-      const end = source2.endsWith("$") ? source2.length - 1 : source2.length;
-      regexParts.push(source2.slice(start, end));
+      regexParts.push(cleanRegex(source2));
     } else if (part === null || primitiveTypes.has(typeof part)) {
       regexParts.push(escapeRegex(`${part}`));
     } else {
@@ -4901,28 +5068,53 @@ var $ZodCyclicError = class extends Error {
 };
 var STATE = "~memo";
 var NO_ISSUES = [];
+function isRef(value) {
+  return value !== null && typeof value === "object";
+}
 function cloneIssues(issues) {
   return issues.map((iss) => iss.path ? { ...iss, path: iss.path.slice() } : { ...iss });
 }
 var recursive = /* @__PURE__ */ new WeakMap();
-function isRecursive(inst, stack) {
+var NONE = 0;
+var ASSUMED = 1;
+var PROVEN = 2;
+function isRecursive(inst, stack, resolve3) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
-    return cached2;
+    return cached2 ? PROVEN : NONE;
   if (stack.has(inst))
-    return true;
+    return PROVEN;
   stack.add(inst);
-  let result = false;
+  let result = NONE;
   const check2 = (child) => {
-    if (!result && child?._zod && isRecursive(child, stack))
-      result = true;
+    if (result !== PROVEN && child?._zod) {
+      const answer = isRecursive(child, stack, resolve3);
+      if (answer > result)
+        result = answer;
+    }
+  };
+  const shape = (sh, spread) => {
+    let answer = NONE;
+    for (const key of Reflect.ownKeys(sh)) {
+      const desc = Object.getOwnPropertyDescriptor(sh, key);
+      if (spread && !desc.enumerable)
+        continue;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve3) : NONE;
+      if (child > answer)
+        answer = child;
+    }
+    return answer;
+  };
+  const merge2 = (answer) => {
+    if (answer > result)
+      result = answer;
   };
   const def = inst._zod.def;
   const kind = def.type;
   switch (kind) {
     case "object": {
-      for (const key of Reflect.ownKeys(def.shape))
-        check2(def.shape[key]);
+      const raw = rawShape(def);
+      merge2(raw ? shape(raw, true) : ASSUMED);
       check2(def.catchall);
       break;
     }
@@ -4969,10 +5161,12 @@ function isRecursive(inst, stack) {
       check2(def.input);
       check2(def.output);
       break;
-    // reading `_zod.innerType` resolves the getter once and caches it
-    case "lazy":
-      check2(inst._zod.innerType);
+    // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
+    case "lazy": {
+      const inner = def._cachedInner ?? (resolve3 ? inst._zod.innerType : void 0);
+      merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
+    }
     // a leaf by choice: `parts` are regex fragments, not data positions
     case "template_literal":
     // leaves
@@ -5014,16 +5208,20 @@ function isRecursive(inst, stack) {
     }
   }
   stack.delete(inst);
-  recursive.set(inst, result);
-  return result;
+  return settle(inst, result);
+}
+function settle(inst, answer) {
+  if (answer !== ASSUMED)
+    recursive.set(inst, answer === PROVEN);
+  return answer;
 }
 function isRecursiveSchema(inst) {
-  return isRecursive(inst, /* @__PURE__ */ new Set());
+  return isRecursive(inst, /* @__PURE__ */ new Set(), true) !== NONE;
 }
 function bucketFor(state, inst) {
   let bucket = state.buckets.get(inst);
   if (!bucket) {
-    bucket = /* @__PURE__ */ new Map();
+    bucket = /* @__PURE__ */ new WeakMap();
     state.buckets.set(inst, bucket);
   }
   return bucket;
@@ -5059,6 +5257,7 @@ var memo = {
   attach(inst) {
     var _a3;
     let isRecursiveInst;
+    let rechecked = false;
     let lastCtx;
     let lastBucket;
     (_a3 = inst._zod).deferred ?? (_a3.deferred = []);
@@ -5066,20 +5265,24 @@ var memo = {
       const base = inst._zod.parse;
       const wrapped = (payload, ctx) => {
         if (isRecursiveInst === void 0) {
-          isRecursiveInst = isRecursive(inst, /* @__PURE__ */ new Set());
-          if (!isRecursiveInst) {
+          const walked = isRecursive(inst, /* @__PURE__ */ new Set(), false);
+          if (walked === NONE) {
             inst._zod.parse = base;
             if (inst._zod.run === wrapped)
               inst._zod.run = base;
             return base(payload, ctx);
           }
+          if (walked === PROVEN || rechecked)
+            isRecursiveInst = true;
+          else
+            rechecked = true;
         }
         const input2 = payload.value;
-        if (input2 === null || typeof input2 !== "object")
+        if (!isRef(input2))
           return base(payload, ctx);
         let state = ctx[STATE];
         if (!state) {
-          state = { buckets: /* @__PURE__ */ new Map(), backEdges: void 0 };
+          state = { buckets: /* @__PURE__ */ new WeakMap(), backEdges: void 0 };
           ctx[STATE] = state;
         }
         let bucket;
@@ -5098,7 +5301,7 @@ var memo = {
               payload.issues.push(...cloneIssues(hit.issues));
           } else {
             payload.memo = true;
-            state.backEdges ?? (state.backEdges = /* @__PURE__ */ new Set());
+            state.backEdges ?? (state.backEdges = /* @__PURE__ */ new WeakSet());
             state.backEdges.add(hit.value);
           }
           return payload;
@@ -5130,7 +5333,7 @@ function memoizer() {
 }
 function isBackEdge(ctx, value) {
   const backEdges = ctx[STATE]?.backEdges;
-  return backEdges !== void 0 && value !== null && typeof value === "object" && backEdges.has(value);
+  return backEdges !== void 0 && isRef(value) && backEdges.has(value);
 }
 
 // ../node_modules/zod/v4/locales/index.js
@@ -5187,6 +5390,7 @@ __export(locales_exports, {
   sl: () => sl_default,
   sv: () => sv_default,
   ta: () => ta_default,
+  tg: () => tg_default,
   th: () => th_default,
   tk: () => tk_default,
   tr: () => tr_default,
@@ -5241,6 +5445,8 @@ var error = () => {
     json_string: "\u0646\u064E\u0635 \u0639\u0644\u0649 \u0647\u064A\u0626\u0629 JSON",
     e164: "\u0631\u0642\u0645 \u0647\u0627\u062A\u0641 \u0628\u0645\u0639\u064A\u0627\u0631 E.164",
     credit_card: "\u0631\u0642\u0645 \u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0627\u0626\u062A\u0645\u0627\u0646",
+    currency_code: "\u0631\u0645\u0632 \u0627\u0644\u0639\u0645\u0644\u0629",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0645\u062F\u062E\u0644"
   };
@@ -5351,6 +5557,8 @@ var error2 = () => {
     json_string: "JSON string",
     e164: "E.164 number",
     credit_card: "kredit kart\u0131 n\xF6mr\u0259si",
+    currency_code: "valyuta kodu",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "input"
   };
@@ -5510,6 +5718,8 @@ var error3 = () => {
     json_string: "JSON \u0440\u0430\u0434\u043E\u043A",
     e164: "\u043D\u0443\u043C\u0430\u0440 E.164",
     credit_card: "\u043D\u0443\u043C\u0430\u0440 \u043A\u0440\u044D\u0434\u044B\u0442\u043D\u0430\u0439 \u043A\u0430\u0440\u0442\u044B",
+    currency_code: "\u043A\u043E\u0434 \u0432\u0430\u043B\u044E\u0442\u044B",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0443\u0432\u043E\u0434"
   };
@@ -5627,6 +5837,8 @@ var error4 = () => {
     json_string: "JSON \u043D\u0438\u0437",
     e164: "E.164 \u043D\u043E\u043C\u0435\u0440",
     credit_card: "\u043D\u043E\u043C\u0435\u0440 \u043D\u0430 \u043A\u0440\u0435\u0434\u0438\u0442\u043D\u0430 \u043A\u0430\u0440\u0442\u0430",
+    currency_code: "\u043A\u043E\u0434 \u043D\u0430 \u0432\u0430\u043B\u0443\u0442\u0430",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0432\u0445\u043E\u0434"
   };
@@ -5751,6 +5963,8 @@ var error5 = () => {
     json_string: "JSON \u09B8\u09CD\u099F\u09CD\u09B0\u09BF\u0982",
     e164: "E.164 \u09A8\u09AE\u09CD\u09AC\u09B0",
     credit_card: "\u0995\u09CD\u09B0\u09C7\u09A1\u09BF\u099F \u0995\u09BE\u09B0\u09CD\u09A1 \u09A8\u09AE\u09CD\u09AC\u09B0",
+    currency_code: "\u09AE\u09C1\u09A6\u09CD\u09B0\u09BE \u0995\u09CB\u09A1",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0987\u09A8\u09AA\u09C1\u099F"
   };
@@ -5863,6 +6077,8 @@ var error6 = () => {
     json_string: "cadena JSON",
     e164: "n\xFAmero E.164",
     credit_card: "n\xFAmero de targeta de cr\xE8dit",
+    currency_code: "codi de moneda",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "entrada"
   };
@@ -5975,6 +6191,8 @@ var error7 = () => {
     json_string: "\u062F\u06D5\u0642\u06CC JSON",
     e164: "\u0698\u0645\u0627\u0631\u06D5\u06CC E.164",
     credit_card: "\u0698\u0645\u0627\u0631\u06D5\u06CC \u06A9\u0627\u0631\u062A\u06CC \u06A9\u0631\u06CE\u062F\u06CC\u062A",
+    currency_code: "\u06A9\u06C6\u062F\u06CC \u062F\u0631\u0627\u0648",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u062A\u06CE\u06A9\u0631\u062F\u06D5"
   };
@@ -6106,6 +6324,8 @@ var error8 = () => {
     json_string: "\u0159et\u011Bzec ve form\xE1tu JSON",
     e164: "\u010D\xEDslo E.164",
     credit_card: "\u010D\xEDslo kreditn\xED karty",
+    currency_code: "k\xF3d m\u011Bny",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "vstup"
   };
@@ -6221,6 +6441,8 @@ var error9 = () => {
     json_string: "JSON-streng",
     e164: "E.164-nummer",
     credit_card: "kreditkortnummer",
+    currency_code: "valutakode",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "input"
   };
@@ -6340,6 +6562,8 @@ var error10 = () => {
     json_string: "JSON-String",
     e164: "E.164-Nummer",
     credit_card: "Kreditkartennummer",
+    currency_code: "W\xE4hrungscode",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "Eingabe"
   };
@@ -6452,6 +6676,8 @@ var error11 = () => {
     json_string: "\u03C3\u03C5\u03BC\u03B2\u03BF\u03BB\u03BF\u03C3\u03B5\u03B9\u03C1\u03AC JSON",
     e164: "\u03B1\u03C1\u03B9\u03B8\u03BC\u03CC\u03C2 E.164",
     credit_card: "\u03B1\u03C1\u03B9\u03B8\u03BC\u03CC\u03C2 \u03C0\u03B9\u03C3\u03C4\u03C9\u03C4\u03B9\u03BA\u03AE\u03C2 \u03BA\u03AC\u03C1\u03C4\u03B1\u03C2",
+    currency_code: "\u03BA\u03C9\u03B4\u03B9\u03BA\u03CC\u03C2 \u03BD\u03BF\u03BC\u03AF\u03C3\u03BC\u03B1\u03C4\u03BF\u03C2",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u03B5\u03AF\u03C3\u03BF\u03B4\u03BF\u03C2"
   };
@@ -6562,7 +6788,9 @@ var error12 = () => {
     base64url: "base64url-encoded string",
     json_string: "JSON string",
     e164: "E.164 number",
+    currency_code: "currency code",
     credit_card: "credit card number",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "input"
   };
@@ -6686,6 +6914,8 @@ var error13 = () => {
     json_string: "JSON-karaktraro",
     e164: "E.164-nombro",
     credit_card: "kreditkarta numero",
+    currency_code: "valuta kodo",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "enigo"
   };
@@ -6798,6 +7028,8 @@ var error14 = () => {
     json_string: "cadena JSON",
     e164: "n\xFAmero E.164",
     credit_card: "n\xFAmero de tarjeta de cr\xE9dito",
+    currency_code: "c\xF3digo de moneda",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "entrada"
   };
@@ -6934,6 +7166,8 @@ var error15 = () => {
     json_string: "JSON \u0631\u0634\u062A\u0647",
     e164: "E.164 \u0639\u062F\u062F",
     credit_card: "\u0634\u0645\u0627\u0631\u0647 \u06A9\u0627\u0631\u062A \u0627\u0639\u062A\u0628\u0627\u0631\u06CC",
+    currency_code: "\u06A9\u062F \u0627\u0631\u0632",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0648\u0631\u0648\u062F\u06CC"
   };
@@ -7056,6 +7290,8 @@ var error16 = () => {
     json_string: "JSON-merkkijono",
     e164: "E.164-luku",
     credit_card: "luottokortin numero",
+    currency_code: "valuuttakoodi",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "templaattimerkkijono"
   };
@@ -7167,6 +7403,8 @@ var error17 = () => {
     json_string: "cha\xEEne de caract\xE8res JSON",
     e164: "num\xE9ro au format E.164",
     credit_card: "num\xE9ro de carte de cr\xE9dit",
+    currency_code: "code de devise",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "entr\xE9e"
   };
@@ -7296,6 +7534,8 @@ var error18 = () => {
     json_string: "cha\xEEne JSON",
     e164: "num\xE9ro E.164",
     credit_card: "num\xE9ro de carte de cr\xE9dit",
+    currency_code: "code de devise",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "entr\xE9e"
   };
@@ -7407,6 +7647,8 @@ var error19 = () => {
     json_string: "JSON \u0AB8\u0ACD\u0A9F\u0ACD\u0AB0\u0ABF\u0A82\u0A97",
     e164: "E.164 \u0AA8\u0A82\u0AAC\u0AB0",
     credit_card: "\u0A95\u0ACD\u0AB0\u0AC7\u0AA1\u0ABF\u0A9F \u0A95\u0ABE\u0AB0\u0ACD\u0AA1 \u0AA8\u0A82\u0AAC\u0AB0",
+    currency_code: "\u0A9A\u0AB2\u0AA3 \u0A95\u0ACB\u0AA1",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0A87\u0AA8\u0AAA\u0AC1\u0A9F"
   };
@@ -7555,6 +7797,8 @@ var error20 = () => {
     json_string: { label: "\u05DE\u05D7\u05E8\u05D5\u05D6\u05EA JSON", gender: "f" },
     e164: { label: "\u05DE\u05E1\u05E4\u05E8 E.164", gender: "m" },
     credit_card: { label: "\u05DE\u05E1\u05E4\u05E8 \u05DB\u05E8\u05D8\u05D9\u05E1 \u05D0\u05E9\u05E8\u05D0\u05D9", gender: "m" },
+    currency_code: { label: "\u05E7\u05D5\u05D3 \u05DE\u05D8\u05D1\u05E2", gender: "m" },
+    iban: { label: "IBAN", gender: "m" },
     jwt: { label: "JWT", gender: "m" },
     template_literal: { label: "\u05E7\u05DC\u05D8", gender: "m" },
     ends_with: { label: "\u05E7\u05DC\u05D8", gender: "m" },
@@ -7719,6 +7963,8 @@ var error21 = () => {
     json_string: "JSON \u0938\u094D\u091F\u094D\u0930\u093F\u0902\u0917",
     e164: "E.164 \u0938\u0902\u0916\u094D\u092F\u093E",
     credit_card: "\u0915\u094D\u0930\u0947\u0921\u093F\u091F \u0915\u093E\u0930\u094D\u0921 \u0938\u0902\u0916\u094D\u092F\u093E",
+    currency_code: "\u092E\u0941\u0926\u094D\u0930\u093E \u0915\u094B\u0921",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0907\u0928\u092A\u0941\u091F"
   };
@@ -7828,6 +8074,8 @@ var error22 = () => {
     json_string: "JSON tekst",
     e164: "E.164 broj",
     credit_card: "broj kreditne kartice",
+    currency_code: "kod valute",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "unos"
   };
@@ -7954,6 +8202,8 @@ var error23 = () => {
     json_string: "JSON string",
     e164: "E.164 sz\xE1m",
     credit_card: "hitelk\xE1rtyasz\xE1m",
+    currency_code: "p\xE9nznemk\xF3d",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "bemenet"
   };
@@ -8106,6 +8356,8 @@ var error24 = () => {
     json_string: "JSON \u057F\u0578\u0572",
     e164: "E.164 \u0570\u0561\u0574\u0561\u0580",
     credit_card: "\u056F\u0580\u0565\u0564\u056B\u057F \u0584\u0561\u0580\u057F\u056B \u0570\u0561\u0574\u0561\u0580",
+    currency_code: "\u0561\u0580\u056A\u0578\u0582\u0575\u0569\u056B \u056F\u0578\u0564",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0574\u0578\u0582\u057F\u0584"
   };
@@ -8223,6 +8475,8 @@ var error25 = () => {
     json_string: "string JSON",
     e164: "angka E.164",
     credit_card: "nomor kartu kredit",
+    currency_code: "kode mata uang",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "input"
   };
@@ -8333,6 +8587,8 @@ var error26 = () => {
     json_string: "JSON strengur",
     e164: "E.164 t\xF6lugildi",
     credit_card: "kreditkortan\xFAmer",
+    currency_code: "gjaldmi\xF0ilsk\xF3\xF0i",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "gildi"
   };
@@ -8446,6 +8702,8 @@ var error27 = () => {
     json_string: "stringa JSON",
     e164: "numero E.164",
     credit_card: "numero di carta di credito",
+    currency_code: "codice valuta",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "input"
   };
@@ -8558,6 +8816,8 @@ var error28 = () => {
     json_string: "JSON\u6587\u5B57\u5217",
     e164: "E.164\u756A\u53F7",
     credit_card: "\u30AF\u30EC\u30B8\u30C3\u30C8\u30AB\u30FC\u30C9\u756A\u53F7",
+    currency_code: "\u901A\u8CA8\u30B3\u30FC\u30C9",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u5165\u529B\u5024"
   };
@@ -8669,6 +8929,8 @@ var error29 = () => {
     json_string: "JSON \u10D5\u10D4\u10DA\u10D8",
     e164: "E.164 \u10DC\u10DD\u10DB\u10D4\u10E0\u10D8",
     credit_card: "\u10E1\u10D0\u10D9\u10E0\u10D4\u10D3\u10D8\u10E2\u10DD \u10D1\u10D0\u10E0\u10D0\u10D7\u10D8\u10E1 \u10DC\u10DD\u10DB\u10D4\u10E0\u10D8",
+    currency_code: "\u10D5\u10D0\u10DA\u10E3\u10E2\u10D8\u10E1 \u10D9\u10DD\u10D3\u10D8",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u10E8\u10D4\u10E7\u10D5\u10D0\u10DC\u10D0"
   };
@@ -8785,6 +9047,8 @@ var error30 = () => {
     json_string: "\u1781\u17D2\u179F\u17C2\u17A2\u1780\u17D2\u179F\u179A JSON",
     e164: "\u179B\u17C1\u1781 E.164",
     credit_card: "\u179B\u17C1\u1781\u1794\u17D0\u178E\u17D2\u178E\u17A5\u178E\u1791\u17B6\u1793",
+    currency_code: "\u1780\u17BC\u178A\u179A\u17BC\u1794\u17B7\u1799\u1794\u17D0\u178E\u17D2\u178E",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u1791\u17B7\u1793\u17D2\u1793\u1793\u17D0\u1799\u1794\u1789\u17D2\u1785\u17BC\u179B"
   };
@@ -8904,6 +9168,8 @@ var error31 = () => {
     json_string: "JSON\u0CB8\u0CCD\u0C9F\u0CCD\u0CB0\u0CBF\u0C82\u0C97\u0CCD",
     e164: "E.164 \u0CB8\u0C82\u0C96\u0CCD\u0CAF\u0CC6",
     credit_card: "\u0C95\u0CCD\u0CB0\u0CC6\u0CA1\u0CBF\u0C9F\u0CCD \u0C95\u0CBE\u0CB0\u0CCD\u0CA1\u0CCD \u0CB8\u0C82\u0C96\u0CCD\u0CAF\u0CC6",
+    currency_code: "\u0C95\u0CB0\u0CC6\u0CA8\u0CCD\u0CB8\u0CBF \u0C95\u0CCB\u0CA1\u0CCD",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0C87\u0CA8\u0CCD\u0CAA\u0CC1\u0C9F\u0CCD"
   };
@@ -9018,6 +9284,8 @@ var error32 = () => {
     json_string: "JSON \uBB38\uC790\uC5F4",
     e164: "E.164 \uBC88\uD638",
     credit_card: "\uC2E0\uC6A9\uCE74\uB4DC \uBC88\uD638",
+    currency_code: "\uD1B5\uD654 \uCF54\uB4DC",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\uC785\uB825"
   };
@@ -9215,6 +9483,8 @@ var error33 = () => {
     json_string: "JSON eilut\u0117",
     e164: "E.164 numeris",
     credit_card: "kredito kortel\u0117s numeris",
+    currency_code: "valiutos kodas",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u012Fvestis"
   };
@@ -9339,6 +9609,8 @@ var error34 = () => {
     json_string: "JSON \u043D\u0438\u0437\u0430",
     e164: "E.164 \u0431\u0440\u043E\u0458",
     credit_card: "\u0431\u0440\u043E\u0458 \u043D\u0430 \u043A\u0440\u0435\u0434\u0438\u0442\u043D\u0430 \u043A\u0430\u0440\u0442\u0438\u0447\u043A\u0430",
+    currency_code: "\u043A\u043E\u0434 \u043D\u0430 \u0432\u0430\u043B\u0443\u0442\u0430",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0432\u043D\u0435\u0441"
   };
@@ -9452,6 +9724,8 @@ var error35 = () => {
     json_string: "string JSON",
     e164: "nombor E.164",
     credit_card: "nombor kad kredit",
+    currency_code: "kod mata wang",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "input"
   };
@@ -9563,6 +9837,8 @@ var error36 = () => {
     json_string: "JSON \u0938\u094D\u091F\u094D\u0930\u093F\u0919",
     e164: "E.164 \u0928\u092E\u094D\u092C\u0930",
     credit_card: "\u0915\u094D\u0930\u0947\u0921\u093F\u091F \u0915\u093E\u0930\u094D\u0921 \u0928\u092E\u094D\u092C\u0930",
+    currency_code: "\u092E\u0941\u0926\u094D\u0930\u093E \u0915\u094B\u0921",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0907\u0928\u092A\u0941\u091F"
   };
@@ -9673,6 +9949,8 @@ var error37 = () => {
     json_string: "JSON string",
     e164: "E.164-nummer",
     credit_card: "creditcardnummer",
+    currency_code: "valutacode",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "invoer"
   };
@@ -9787,6 +10065,8 @@ var error38 = () => {
     json_string: "JSON-streng",
     e164: "E.164-nummer",
     credit_card: "kredittkortnummer",
+    currency_code: "valutakode",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "input"
   };
@@ -9899,6 +10179,8 @@ var error39 = () => {
     json_string: "JSON-streng",
     e164: "E.164-nummer",
     credit_card: "kredittkortnummer",
+    currency_code: "valutakode",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "input"
   };
@@ -10011,6 +10293,8 @@ var error40 = () => {
     json_string: "JSON metin",
     e164: "E.164 say\u0131s\u0131",
     credit_card: "i'tib\xE2r kart\u0131 numaras\u0131",
+    currency_code: "para birimi kodu",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "giren"
   };
@@ -10124,6 +10408,8 @@ var error41 = () => {
     json_string: "JSON \u0645\u062A\u0646",
     e164: "\u062F E.164 \u0634\u0645\u06D0\u0631\u0647",
     credit_card: "\u062F \u06A9\u0631\u06CC\u0689\u06CC\u067C \u06A9\u0627\u0631\u062A \u0634\u0645\u06CC\u0631\u0647",
+    currency_code: "\u062F \u0627\u0633\u0639\u0627\u0631\u0648 \u06A9\u0648\u0689",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0648\u0631\u0648\u062F\u064A"
   };
@@ -10242,6 +10528,8 @@ var error42 = () => {
     json_string: "ci\u0105g znak\xF3w w formacie JSON",
     e164: "liczba E.164",
     credit_card: "numer karty kredytowej",
+    currency_code: "kod waluty",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "wej\u015Bcie"
   };
@@ -10355,6 +10643,8 @@ var error43 = () => {
     json_string: "o texto JSON",
     e164: "o n\xFAmero E.164",
     credit_card: "o n\xFAmero de cart\xE3o de cr\xE9dito",
+    currency_code: "o c\xF3digo de moeda",
+    iban: "o IBAN",
     jwt: "o JWT",
     template_literal: "a entrada"
   };
@@ -10432,8 +10722,8 @@ var error43 = () => {
       case "not_multiple_of":
         return `N\xFAmero inv\xE1lido: deve ser m\xFAltiplo de ${issue2.divisor}`;
       case "unrecognized_keys": {
-        const plural = issue2.keys.length > 1 ? "s" : "";
-        return `Chave${plural} inv\xE1lida${plural}: ${joinValues(issue2.keys, ", ")}`;
+        const plural2 = issue2.keys.length > 1 ? "s" : "";
+        return `Chave${plural2} inv\xE1lida${plural2}: ${joinValues(issue2.keys, ", ")}`;
       }
       case "invalid_key":
         return `Entrada inv\xE1lida n${translateOriginWithArticle(issue2.origin, "definite")}`;
@@ -10497,6 +10787,8 @@ var error44 = () => {
     json_string: "o texto JSON",
     e164: "o n\xFAmero E.164",
     credit_card: "o n\xFAmero de cart\xE3o de cr\xE9dito",
+    currency_code: "o c\xF3digo de moeda",
+    iban: "o IBAN",
     jwt: "o JWT",
     template_literal: "a entrada"
   };
@@ -10575,8 +10867,8 @@ var error44 = () => {
       case "not_multiple_of":
         return `N\xFAmero inv\xE1lido: deve ser m\xFAltiplo de ${issue2.divisor}`;
       case "unrecognized_keys": {
-        const plural = issue2.keys.length > 1 ? "s" : "";
-        return `Chave${plural} inv\xE1lida${plural}: ${joinValues(issue2.keys, ", ")}`;
+        const plural2 = issue2.keys.length > 1 ? "s" : "";
+        return `Chave${plural2} inv\xE1lida${plural2}: ${joinValues(issue2.keys, ", ")}`;
       }
       case "invalid_key":
         return `Entrada inv\xE1lida n${translateOriginWithArticle(issue2.origin, "definite")}`;
@@ -10640,6 +10932,8 @@ var error45 = () => {
     json_string: "\u0219ir JSON",
     e164: "num\u0103r E.164",
     credit_card: "num\u0103r de card de credit",
+    currency_code: "cod valutar",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "intrare"
   };
@@ -10811,6 +11105,8 @@ var error46 = () => {
     json_string: "JSON \u0441\u0442\u0440\u043E\u043A\u0430",
     e164: "\u043D\u043E\u043C\u0435\u0440 E.164",
     credit_card: "\u043D\u043E\u043C\u0435\u0440 \u043A\u0440\u0435\u0434\u0438\u0442\u043D\u043E\u0439 \u043A\u0430\u0440\u0442\u044B",
+    currency_code: "\u043A\u043E\u0434 \u0432\u0430\u043B\u044E\u0442\u044B",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0432\u0432\u043E\u0434"
   };
@@ -10928,6 +11224,8 @@ var error47 = () => {
     json_string: "re\u0165azec vo form\xE1te JSON",
     e164: "\u010D\xEDslo E.164",
     credit_card: "\u010D\xEDslo kreditnej karty",
+    currency_code: "k\xF3d meny",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "vstup"
   };
@@ -11043,6 +11341,8 @@ var error48 = () => {
     json_string: "JSON niz",
     e164: "E.164 \u0161tevilka",
     credit_card: "\u0161tevilka kreditne kartice",
+    currency_code: "koda valute",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "vnos"
   };
@@ -11156,6 +11456,8 @@ var error49 = () => {
     json_string: "JSON-str\xE4ng",
     e164: "E.164-nummer",
     credit_card: "kreditkortsnummer",
+    currency_code: "valutakod",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "mall-literal"
   };
@@ -11270,6 +11572,8 @@ var error50 = () => {
     json_string: "JSON \u0B9A\u0BB0\u0BAE\u0BCD",
     e164: "E.164 \u0B8E\u0BA3\u0BCD",
     credit_card: "\u0B95\u0B9F\u0BA9\u0BCD \u0B85\u0B9F\u0BCD\u0B9F\u0BC8 \u0B8E\u0BA3\u0BCD",
+    currency_code: "\u0BA8\u0BBE\u0BA3\u0BAF\u0B95\u0BCD \u0B95\u0BC1\u0BB1\u0BBF\u0BAF\u0BC0\u0B9F\u0BC1",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "input"
   };
@@ -11343,8 +11647,125 @@ function ta_default() {
   };
 }
 
-// ../node_modules/zod/v4/locales/th.js
+// ../node_modules/zod/v4/locales/tg.js
 var error51 = () => {
+  const Sizable = {
+    string: { unit: "\u0430\u043B\u043E\u043C\u0430\u0442", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" },
+    file: { unit: "\u0431\u0430\u0439\u0442", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" },
+    array: { unit: "\u0443\u043D\u0441\u0443\u0440", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" },
+    set: { unit: "\u0443\u043D\u0441\u0443\u0440", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" },
+    map: { unit: "\u0441\u0430\u0431\u0442", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" }
+  };
+  function getSizing(origin) {
+    return Sizable[origin] ?? null;
+  }
+  const FormatDictionary = {
+    regex: "\u0432\u0443\u0440\u0443\u0434",
+    email: "\u0441\u0443\u0440\u043E\u0493\u0430\u0438 email",
+    url: "URL",
+    emoji: "\u044D\u043C\u043E\u04B7\u0438",
+    uuid: "UUID",
+    uuidv4: "UUIDv4",
+    uuidv6: "UUIDv6",
+    nanoid: "nanoid",
+    guid: "GUID",
+    cuid: "cuid",
+    cuid2: "cuid2",
+    ulid: "ULID",
+    xid: "XID",
+    ksuid: "KSUID",
+    datetime: "\u0441\u0430\u043D\u0430\u0432\u0443 \u0432\u0430\u049B\u0442\u0438 ISO",
+    date: "\u0441\u0430\u043D\u0430\u0438 ISO",
+    time: "\u0432\u0430\u049B\u0442\u0438 ISO",
+    duration: "\u0434\u0430\u0432\u043E\u043C\u043D\u043E\u043A\u0438\u0438 ISO",
+    ipv4: "\u0441\u0443\u0440\u043E\u0493\u0430\u0438 IPv4",
+    ipv6: "\u0441\u0443\u0440\u043E\u0493\u0430\u0438 IPv6",
+    mac: "\u0441\u0443\u0440\u043E\u0493\u0430\u0438 MAC",
+    cidrv4: "\u043C\u0430\u04B3\u0434\u0443\u0434\u0430\u0438 IPv4",
+    cidrv6: "\u043C\u0430\u04B3\u0434\u0443\u0434\u0430\u0438 IPv6",
+    base64: "\u0441\u0430\u0442\u0440\u0438 \u0434\u0430\u0440 \u0444\u043E\u0440\u043C\u0430\u0442\u0438 base64",
+    base64url: "\u0441\u0430\u0442\u0440\u0438 \u0434\u0430\u0440 \u0444\u043E\u0440\u043C\u0430\u0442\u0438 base64url",
+    json_string: "\u0441\u0430\u0442\u0440\u0438 JSON",
+    e164: "\u0440\u0430\u049B\u0430\u043C\u0438 E.164",
+    credit_card: "\u0440\u0430\u049B\u0430\u043C\u0438 \u043A\u043E\u0440\u0442\u0438 \u043A\u0440\u0435\u0434\u0438\u0442\u04E3",
+    currency_code: "\u0440\u0430\u043C\u0437\u0438 \u0430\u0441\u044A\u043E\u0440",
+    iban: "IBAN",
+    jwt: "JWT",
+    template_literal: "\u0432\u0443\u0440\u0443\u0434"
+  };
+  const TypeDictionary = {
+    nan: "NaN",
+    number: "\u0440\u0430\u049B\u0430\u043C",
+    string: "\u0441\u0430\u0442\u0440",
+    array: "\u043C\u0430\u0441\u0441\u0438\u0432",
+    object: "\u043E\u0431\u044A\u0435\u043A\u0442",
+    date: "\u0441\u0430\u043D\u0430"
+  };
+  return (issue2) => {
+    switch (issue2.code) {
+      case "invalid_type": {
+        const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
+        const receivedType = parsedType(issue2.input);
+        const received = TypeDictionary[receivedType] ?? receivedType;
+        return `\u0412\u0443\u0440\u0443\u0434\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442: ${expected} \u0438\u043D\u0442\u0438\u0437\u043E\u0440 \u043C\u0435\u0440\u0430\u0444\u0442, ${received} \u0433\u0438\u0440\u0438\u0444\u0442\u0430 \u0448\u0443\u0434`;
+      }
+      case "invalid_value":
+        if (issue2.values.length === 1)
+          return `\u0412\u0443\u0440\u0443\u0434\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442: ${stringifyPrimitive(issue2.values[0])} \u0438\u043D\u0442\u0438\u0437\u043E\u0440 \u043C\u0435\u0440\u0430\u0444\u0442`;
+        return `\u0418\u043D\u0442\u0438\u0445\u043E\u0431\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442: \u044F\u043A\u0435 \u0430\u0437 ${joinValues(issue2.values, "|")} \u0438\u043D\u0442\u0438\u0437\u043E\u0440 \u043C\u0435\u0440\u0430\u0444\u0442`;
+      case "too_big": {
+        const adj = issue2.inclusive ? "<=" : "<";
+        const sizing = getSizing(issue2.origin);
+        if (sizing)
+          return `\u0425\u0435\u043B\u0435 \u043A\u0430\u043B\u043E\u043D: ${issue2.origin ?? "\u049B\u0438\u043C\u0430\u0442"} \u0431\u043E\u044F\u0434 ${adj}${issue2.maximum.toString()} ${sizing.unit} ${sizing.verb}`;
+        return `\u0425\u0435\u043B\u0435 \u043A\u0430\u043B\u043E\u043D: ${issue2.origin ?? "\u049B\u0438\u043C\u0430\u0442"} \u0431\u043E\u044F\u0434 ${adj}${issue2.maximum.toString()} \u0431\u043E\u0448\u0430\u0434`;
+      }
+      case "too_small": {
+        const adj = issue2.inclusive ? ">=" : ">";
+        const sizing = getSizing(issue2.origin);
+        if (sizing)
+          return `\u0425\u0435\u043B\u0435 \u0445\u0443\u0440\u0434: ${issue2.origin} \u0431\u043E\u044F\u0434 ${adj}${issue2.minimum.toString()} ${sizing.unit} ${sizing.verb}`;
+        return `\u0425\u0435\u043B\u0435 \u0445\u0443\u0440\u0434: ${issue2.origin} \u0431\u043E\u044F\u0434 ${adj}${issue2.minimum.toString()} \u0431\u043E\u0448\u0430\u0434`;
+      }
+      case "invalid_format": {
+        const _issue = issue2;
+        if (_issue.format === "starts_with")
+          return `\u0421\u0430\u0442\u0440\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442: \u0431\u043E\u044F\u0434 \u0431\u043E "${_issue.prefix}" \u043E\u0493\u043E\u0437 \u0448\u0430\u0432\u0430\u0434`;
+        if (_issue.format === "ends_with")
+          return `\u0421\u0430\u0442\u0440\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442: \u0431\u043E\u044F\u0434 \u0431\u043E "${_issue.suffix}" \u0430\u043D\u04B7\u043E\u043C \u0451\u0431\u0430\u0434`;
+        if (_issue.format === "includes")
+          return `\u0421\u0430\u0442\u0440\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442: \u0431\u043E\u044F\u0434 "${_issue.includes}"-\u0440\u043E \u0434\u0430\u0440 \u0431\u0430\u0440 \u0433\u0438\u0440\u0430\u0434`;
+        if (_issue.format === "regex")
+          return `\u0421\u0430\u0442\u0440\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442: \u0431\u043E\u044F\u0434 \u0431\u0430 \u043D\u0430\u043C\u0443\u043D\u0430\u0438 ${_issue.pattern} \u043C\u0443\u0432\u043E\u0444\u0438\u049B\u0430\u0442 \u043A\u0443\u043D\u0430\u0434`;
+        return `${FormatDictionary[_issue.format] ?? issue2.format}-\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442`;
+      }
+      case "not_multiple_of":
+        return `\u0420\u0430\u049B\u0430\u043C\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442: \u0431\u043E\u044F\u0434 \u0431\u0430 ${issue2.divisor} \u0431\u0435 \u0431\u0430\u049B\u0438\u044F \u0442\u0430\u049B\u0441\u0438\u043C \u0448\u0430\u0432\u0430\u0434`;
+      case "unrecognized_keys":
+        return `\u041A\u0430\u043B\u0438\u0434${issue2.keys.length > 1 ? "\u04B3\u043E\u0438" : "\u0438"} \u043D\u043E\u043C\u0430\u044A\u043B\u0443\u043C: ${joinValues(issue2.keys, ", ")}`;
+      case "invalid_key":
+        return `\u041A\u0430\u043B\u0438\u0434\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442 \u0434\u0430\u0440 ${issue2.origin}`;
+      case "invalid_union":
+        if (issue2.options && Array.isArray(issue2.options) && issue2.options.length > 0) {
+          const opts = issue2.options.map((o) => `'${o}'`).join(" | ");
+          return `\u049A\u0438\u043C\u0430\u0442\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442\u0438 \u0434\u0438\u0441\u043A\u0440\u0438\u043C\u0438\u043D\u0430\u0442\u043E\u0440: ${opts} \u0438\u043D\u0442\u0438\u0437\u043E\u0440 \u043C\u0435\u0440\u0430\u0444\u0442`;
+        }
+        return "\u0412\u0443\u0440\u0443\u0434\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442";
+      case "invalid_element":
+        return `\u049A\u0438\u043C\u0430\u0442\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442 \u0434\u0430\u0440 ${issue2.origin}`;
+      default:
+        return `\u0412\u0443\u0440\u0443\u0434\u0438 \u043D\u043E\u0434\u0443\u0440\u0443\u0441\u0442`;
+    }
+  };
+};
+function tg_default() {
+  return {
+    localeError: error51()
+  };
+}
+
+// ../node_modules/zod/v4/locales/th.js
+var error52 = () => {
   const Sizable = {
     string: { unit: "\u0E15\u0E31\u0E27\u0E2D\u0E31\u0E01\u0E29\u0E23", verb: "\u0E04\u0E27\u0E23\u0E21\u0E35" },
     file: { unit: "\u0E44\u0E1A\u0E15\u0E4C", verb: "\u0E04\u0E27\u0E23\u0E21\u0E35" },
@@ -11384,6 +11805,8 @@ var error51 = () => {
     json_string: "\u0E02\u0E49\u0E2D\u0E04\u0E27\u0E32\u0E21\u0E41\u0E1A\u0E1A JSON",
     e164: "\u0E40\u0E1A\u0E2D\u0E23\u0E4C\u0E42\u0E17\u0E23\u0E28\u0E31\u0E1E\u0E17\u0E4C\u0E23\u0E30\u0E2B\u0E27\u0E48\u0E32\u0E07\u0E1B\u0E23\u0E30\u0E40\u0E17\u0E28 (E.164)",
     credit_card: "\u0E2B\u0E21\u0E32\u0E22\u0E40\u0E25\u0E02\u0E1A\u0E31\u0E15\u0E23\u0E40\u0E04\u0E23\u0E14\u0E34\u0E15",
+    currency_code: "\u0E23\u0E2B\u0E31\u0E2A\u0E2A\u0E01\u0E38\u0E25\u0E40\u0E07\u0E34\u0E19",
+    iban: "IBAN",
     jwt: "\u0E42\u0E17\u0E40\u0E04\u0E19 JWT",
     template_literal: "\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E17\u0E35\u0E48\u0E1B\u0E49\u0E2D\u0E19"
   };
@@ -11453,12 +11876,12 @@ var error51 = () => {
 };
 function th_default() {
   return {
-    localeError: error51()
+    localeError: error52()
   };
 }
 
 // ../node_modules/zod/v4/locales/tk.js
-var error52 = () => {
+var error53 = () => {
   const Sizable = {
     string: { unit: "simwol", verb: "bolmaly" },
     file: { unit: "ba\xFDt", verb: "bolmaly" },
@@ -11498,6 +11921,8 @@ var error52 = () => {
     json_string: "JSON setiri",
     e164: "E.164 nomeri",
     credit_card: "kredit kartyny\u0148 nomeri",
+    currency_code: "wal\xFDuta kody",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u015Fablon"
   };
@@ -11559,12 +11984,12 @@ var error52 = () => {
 };
 function tk_default() {
   return {
-    localeError: error52()
+    localeError: error53()
   };
 }
 
 // ../node_modules/zod/v4/locales/tr.js
-var error53 = () => {
+var error54 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "olmal\u0131" },
     file: { unit: "bayt", verb: "olmal\u0131" },
@@ -11604,6 +12029,8 @@ var error53 = () => {
     json_string: "JSON dizesi",
     e164: "E.164 say\u0131s\u0131",
     credit_card: "kredi kart\u0131 numaras\u0131",
+    currency_code: "para birimi kodu",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u015Eablon dizesi"
   };
@@ -11668,12 +12095,12 @@ var error53 = () => {
 };
 function tr_default() {
   return {
-    localeError: error53()
+    localeError: error54()
   };
 }
 
 // ../node_modules/zod/v4/locales/uk.js
-var error54 = () => {
+var error55 = () => {
   const Sizable = {
     string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0456\u0432", verb: "\u043C\u0430\u0442\u0438\u043C\u0435" },
     file: { unit: "\u0431\u0430\u0439\u0442\u0456\u0432", verb: "\u043C\u0430\u0442\u0438\u043C\u0435" },
@@ -11713,6 +12140,8 @@ var error54 = () => {
     json_string: "\u0440\u044F\u0434\u043E\u043A JSON",
     e164: "\u043D\u043E\u043C\u0435\u0440 E.164",
     credit_card: "\u043D\u043E\u043C\u0435\u0440 \u043A\u0440\u0435\u0434\u0438\u0442\u043D\u043E\u0457 \u043A\u0430\u0440\u0442\u043A\u0438",
+    currency_code: "\u043A\u043E\u0434 \u0432\u0430\u043B\u044E\u0442\u0438",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0432\u0445\u0456\u0434\u043D\u0456 \u0434\u0430\u043D\u0456"
   };
@@ -11780,7 +12209,7 @@ var error54 = () => {
 };
 function uk_default() {
   return {
-    localeError: error54()
+    localeError: error55()
   };
 }
 
@@ -11790,7 +12219,7 @@ function ua_default() {
 }
 
 // ../node_modules/zod/v4/locales/ur.js
-var error55 = () => {
+var error56 = () => {
   const Sizable = {
     string: { unit: "\u062D\u0631\u0648\u0641", verb: "\u06C1\u0648\u0646\u0627" },
     file: { unit: "\u0628\u0627\u0626\u0679\u0633", verb: "\u06C1\u0648\u0646\u0627" },
@@ -11830,6 +12259,8 @@ var error55 = () => {
     json_string: "\u062C\u06D2 \u0627\u06CC\u0633 \u0627\u0648 \u0627\u06CC\u0646 \u0633\u0679\u0631\u0646\u06AF",
     e164: "\u0627\u06CC 164 \u0646\u0645\u0628\u0631",
     credit_card: "\u06A9\u0631\u06CC\u0688\u0679 \u06A9\u0627\u0631\u0688 \u0646\u0645\u0628\u0631",
+    currency_code: "\u06A9\u0631\u0646\u0633\u06CC \u06A9\u0648\u0688",
+    iban: "IBAN",
     jwt: "\u062C\u06D2 \u0688\u0628\u0644\u06CC\u0648 \u0679\u06CC",
     template_literal: "\u0627\u0646 \u067E\u0679"
   };
@@ -11899,12 +12330,12 @@ var error55 = () => {
 };
 function ur_default() {
   return {
-    localeError: error55()
+    localeError: error56()
   };
 }
 
 // ../node_modules/zod/v4/locales/uz.js
-var error56 = () => {
+var error57 = () => {
   const Sizable = {
     string: { unit: "belgi", verb: "bo\u2018lishi kerak" },
     file: { unit: "bayt", verb: "bo\u2018lishi kerak" },
@@ -11944,6 +12375,8 @@ var error56 = () => {
     json_string: "JSON satr",
     e164: "E.164 raqam",
     credit_card: "kredit karta raqami",
+    currency_code: "valyuta kodi",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "kirish"
   };
@@ -12011,12 +12444,12 @@ var error56 = () => {
 };
 function uz_default() {
   return {
-    localeError: error56()
+    localeError: error57()
   };
 }
 
 // ../node_modules/zod/v4/locales/vi.js
-var error57 = () => {
+var error58 = () => {
   const Sizable = {
     string: { unit: "k\xFD t\u1EF1", verb: "c\xF3" },
     file: { unit: "byte", verb: "c\xF3" },
@@ -12056,6 +12489,8 @@ var error57 = () => {
     json_string: "chu\u1ED7i JSON",
     e164: "s\u1ED1 E.164",
     credit_card: "s\u1ED1 th\u1EBB t\xEDn d\u1EE5ng",
+    currency_code: "m\xE3 ti\u1EC1n t\u1EC7",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u0111\u1EA7u v\xE0o"
   };
@@ -12123,12 +12558,12 @@ var error57 = () => {
 };
 function vi_default() {
   return {
-    localeError: error57()
+    localeError: error58()
   };
 }
 
 // ../node_modules/zod/v4/locales/zh-CN.js
-var error58 = () => {
+var error59 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u7B26", verb: "\u5305\u542B" },
     file: { unit: "\u5B57\u8282", verb: "\u5305\u542B" },
@@ -12168,6 +12603,8 @@ var error58 = () => {
     json_string: "JSON\u5B57\u7B26\u4E32",
     e164: "E.164\u53F7\u7801",
     credit_card: "\u4FE1\u7528\u5361\u53F7",
+    currency_code: "\u8D27\u5E01\u4EE3\u7801",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u8F93\u5165"
   };
@@ -12236,12 +12673,12 @@ var error58 = () => {
 };
 function zh_CN_default() {
   return {
-    localeError: error58()
+    localeError: error59()
   };
 }
 
 // ../node_modules/zod/v4/locales/zh-TW.js
-var error59 = () => {
+var error60 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u5143", verb: "\u64C1\u6709" },
     file: { unit: "\u4F4D\u5143\u7D44", verb: "\u64C1\u6709" },
@@ -12281,6 +12718,8 @@ var error59 = () => {
     json_string: "JSON \u5B57\u4E32",
     e164: "E.164 \u6578\u503C",
     credit_card: "\u4FE1\u7528\u5361\u865F",
+    currency_code: "\u8CA8\u5E63\u4EE3\u78BC",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u8F38\u5165"
   };
@@ -12347,12 +12786,12 @@ var error59 = () => {
 };
 function zh_TW_default() {
   return {
-    localeError: error59()
+    localeError: error60()
   };
 }
 
 // ../node_modules/zod/v4/locales/yo.js
-var error60 = () => {
+var error61 = () => {
   const Sizable = {
     string: { unit: "\xE0mi", verb: "n\xED" },
     file: { unit: "bytes", verb: "n\xED" },
@@ -12392,6 +12831,8 @@ var error60 = () => {
     json_string: "\u1ECD\u0300r\u1ECD\u0300 JSON",
     e164: "n\u1ECD\u0301mb\xE0 E.164",
     credit_card: "n\u1ECDmba kaadi gbese",
+    currency_code: "koodu ow\xF3",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "\u1EB9\u0300r\u1ECD \xECb\xE1w\u1ECDl\xE9"
   };
@@ -12458,7 +12899,7 @@ var error60 = () => {
 };
 function yo_default() {
   return {
-    localeError: error60()
+    localeError: error61()
   };
 }
 
@@ -12538,37 +12979,45 @@ function compileValidator(schema, parser) {
 function compile(schema, options) {
   try {
     const parser = compileFn(schema);
-    const clone2 = clone(schema);
-    const liveRun = schema._zod.run;
-    const originalRun = liveRun.__originalRun ?? liveRun;
-    const wrapped = (payload, ctx) => {
-      if (ctx?.async || ctx?.direction === "backward" || ctx?.skipChecks || ctx?.[FALLBACK_FLAG]) {
-        return originalRun(payload, ctx);
-      }
-      if (ctx && isBackEdge(ctx, payload.value)) {
-        return originalRun(payload, ctx);
-      }
-      const out = parser(payload.value);
-      if (out !== INVALID) {
-        payload.value = out;
-        return payload;
-      }
-      if (ctx)
-        ctx[FALLBACK_FLAG] = true;
-      return originalRun(payload, ctx);
-    };
-    wrapped.__originalRun = originalRun;
-    clone2._zod.bag.fallbackRun = originalRun;
+    const clone2 = withParser(schema, parser);
     clone2._zod.bag.validator = compileValidator(schema, parser);
-    clone2._zod.run = wrapped;
-    if (!liveRun.__originalRun)
-      installCompiledUserMethods(clone2, schema, parser);
     return clone2;
   } catch (err) {
     if (options?.strict)
       throw err;
     return schema;
   }
+}
+function withParser(schema, parser) {
+  if (isRecursiveSchema(schema)) {
+    throw new ZodCompileUnsupportedError("a schema whose subtree contains a reference cycle");
+  }
+  const clone2 = clone(schema);
+  const liveRun = schema._zod.run;
+  const originalRun = liveRun.__originalRun ?? liveRun;
+  const wrapped = (payload, ctx) => {
+    if (ctx?.async || ctx?.direction === "backward" || ctx?.skipChecks || ctx?.[FALLBACK_FLAG]) {
+      return originalRun(payload, ctx);
+    }
+    if (ctx && isBackEdge(ctx, payload.value)) {
+      return originalRun(payload, ctx);
+    }
+    const out = parser(payload.value);
+    if (out !== INVALID) {
+      payload.value = out;
+      return payload;
+    }
+    if (ctx)
+      ctx[FALLBACK_FLAG] = true;
+    return originalRun(payload, ctx);
+  };
+  wrapped.__originalRun = originalRun;
+  clone2._zod.bag.fallbackRun = originalRun;
+  clone2._zod.bag.validator = parser;
+  clone2._zod.run = wrapped;
+  if (!liveRun.__originalRun)
+    installCompiledUserMethods(clone2, schema, parser);
+  return clone2;
 }
 function installCompiledUserMethods(target, source2, parser) {
   const targetAny = target;
@@ -12606,7 +13055,8 @@ function compileFn(schema, options) {
   const ctx = {
     constants: /* @__PURE__ */ new Map(),
     constantCounter: 0,
-    varCounter: 0
+    varCounter: 0,
+    definite: true
   };
   const doc = new Doc(["input"]);
   const outputAccessor = generateCheck(doc, ctx, schema, "input", !options?.assertOnly);
@@ -12630,6 +13080,7 @@ ${code}
   if (options?.debug) {
     fn.code = fullCode;
   }
+  fn.definite = ctx.definite;
   return fn;
 }
 function addConstant(ctx, value) {
@@ -12640,6 +13091,10 @@ function addConstant(ctx, value) {
   const name = `c${ctx.constantCounter++}`;
   ctx.constants.set(name, value);
   return name;
+}
+function addUserConstant(ctx, fn) {
+  ctx.definite = false;
+  return addConstant(ctx, fn);
 }
 function newVar(ctx) {
   return `v${ctx.varCounter++}`;
@@ -12673,6 +13128,7 @@ function compileChild(doc, ctx, schema, accessor, needsValue = true) {
   }
 }
 function emitRuntimeIsland(doc, ctx, schema, accessor) {
+  ctx.definite = false;
   const schemaConst = addConstant(ctx, schema);
   const runConst = addConstant(ctx, runtimeRun);
   const outVar = newVar(ctx);
@@ -12752,6 +13208,9 @@ function generateChecks(doc, ctx, schema, accessor) {
         break;
       case "property":
         generatePropertyCheck(doc, ctx, def, currentAccessor);
+        break;
+      case "properties":
+        generatePropertiesChecks(doc, ctx, def, currentAccessor);
         break;
       case "overwrite": {
         const newAccessor = newVar(ctx);
@@ -12861,6 +13320,19 @@ function generateMimeTypeCheck(doc, ctx, def, accessor) {
     doc.write(`if (!${mimeSet}.has(${accessor}.type)) return INVALID;`);
   }
 }
+function generatePropertiesChecks(doc, ctx, def, accessor) {
+  if (def.when) {
+    throw new ZodCompileUnsupportedError(`check with a custom "when" condition`);
+  }
+  doc.write(`if (${accessor} == null) return INVALID;`);
+  const shape = def.shape;
+  for (const key of Reflect.ownKeys(shape)) {
+    const keyExpr = typeof key === "symbol" ? addConstant(ctx, key) : esc(key);
+    const inputVar = newVar(ctx);
+    doc.write(`const ${inputVar} = ${accessor}[${keyExpr}];`);
+    compileChild(doc, ctx, shape[key], inputVar, false);
+  }
+}
 function generatePropertyCheck(doc, ctx, def, accessor) {
   const propAccessor = `${accessor}[${JSON.stringify(def.property)}]`;
   generateCheck(doc, ctx, def.schema, propAccessor);
@@ -12888,7 +13360,7 @@ function generateCustomRefineCheck(doc, ctx, check2, accessor) {
     if (isAsyncFunction(def.fn)) {
       throw new ZodCompileAsyncError("z.compile: async .refine() predicates are not supported");
     }
-    const fnConst = addConstant(ctx, def.fn);
+    const fnConst = addUserConstant(ctx, def.fn);
     const throwAsyncConst = addConstant(ctx, throwAsync);
     const resVar = newVar(ctx);
     doc.write(`const ${resVar} = ${fnConst}(${accessor});`);
@@ -12908,7 +13380,7 @@ function generateCustomRefineCheck(doc, ctx, check2, accessor) {
         throwAsync();
       return fakePayload.issues.length === 0 ? fakePayload.value : INVALID;
     };
-    const helperConst = addConstant(ctx, helperFn);
+    const helperConst = addUserConstant(ctx, helperFn);
     const outVar = newVar(ctx);
     doc.write(`const ${outVar} = ${helperConst}(${accessor});`);
     doc.write(`if (${outVar} === INVALID) return INVALID;`);
@@ -12942,7 +13414,7 @@ var PATTERN_IS_COMPLETE = /* @__PURE__ */ new Set([
   "uuid",
   "xid"
 ]);
-function generateStringFormatCheck(doc, ctx, def, accessor) {
+function generateStringFormatCheck(doc, ctx, def, accessor, needsValue = true) {
   const fmt = def.format;
   if (fmt === "base64") {
     const validator = addConstant(ctx, isValidBase64);
@@ -12975,9 +13447,14 @@ function generateStringFormatCheck(doc, ctx, def, accessor) {
     doc.write(`if (!${validator}(${accessor})) return INVALID;`);
     return accessor;
   }
+  if (fmt === "iban") {
+    const validator = addConstant(ctx, isValidIBAN);
+    doc.write(`if (!${validator}(${accessor})) return INVALID;`);
+    return accessor;
+  }
   const formatDef = def;
   if (fmt === "url" || fmt === "httpurl" || formatDef.normalize || formatDef.hostname !== void 0 || formatDef.protocol !== void 0) {
-    const parseConst = addConstant(ctx, parseURLObject);
+    const parseConst = addConstant(ctx, validateURL);
     const defConst = addConstant(ctx, def);
     const trimVar = newVar(ctx);
     const urlVar = newVar(ctx);
@@ -12992,6 +13469,8 @@ function generateStringFormatCheck(doc, ctx, def, accessor) {
       const protocolConst = addConstant(ctx, urlProtocolOk);
       doc.write(`if (!${protocolConst}(${urlVar}, ${defConst}.protocol)) return INVALID;`);
     }
+    if (!needsValue)
+      return null;
     const outputVar = newVar(ctx);
     const outputExpr = formatDef.normalize ? `${urlVar}.href` : `${addConstant(ctx, stripTabAndNewline)}(${trimVar})`;
     doc.write(`const ${outputVar} = ${outputExpr};`);
@@ -13051,7 +13530,7 @@ function generateCheck(doc, ctx, schema, accessor, needsValue = true) {
   let typeAccessor;
   switch (type) {
     case "string":
-      typeAccessor = generateStringCheck(doc, ctx, schema, accessor);
+      typeAccessor = generateStringCheck(doc, ctx, schema, accessor, buildsValue);
       break;
     case "number":
       typeAccessor = generateNumberCheck(doc, schema, accessor);
@@ -13172,12 +13651,12 @@ function generateCheck(doc, ctx, schema, accessor, needsValue = true) {
     return null;
   return generateChecks(doc, ctx, schema, typeAccessor);
 }
-function generateStringCheck(doc, ctx, schema, accessor) {
+function generateStringCheck(doc, ctx, schema, accessor, needsValue = true) {
   doc.write(`if (typeof ${accessor} !== "string") return INVALID;`);
   const def = schema._zod.def;
   if (def.format === void 0)
     return accessor;
-  return generateStringFormatCheck(doc, ctx, def, accessor);
+  return generateStringFormatCheck(doc, ctx, def, accessor, needsValue);
 }
 function generateNumberCheck(doc, schema, accessor) {
   doc.write(`if (typeof ${accessor} !== "number" || !Number.isFinite(${accessor})) return INVALID;`);
@@ -13295,7 +13774,7 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
     }
   }
   const outputVar = newVar(ctx);
-  const hasConditionalKeys = allKeys.some((k) => mayOutputUndefined(propShape[k]) || dropsWhenAbsent(propShape[k]));
+  const hasConditionalKeys = allKeys.some((k) => mayOmitUndefined(propShape[k]) || dropsWhenAbsent(propShape[k]));
   if (!buildsValue) {
     if (unknownKeysMode === "schema") {
       const knownSet = keys.length > 0 ? addConstant(ctx, new Set(keys)) : null;
@@ -13322,7 +13801,7 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
       const out = propOutputs.get(k);
       if (dropsWhenAbsent(propShape[k])) {
         doc.write(`if (${kx} in ${accessor}) ${outputVar}[${kx}] = ${out};`);
-      } else if (mayOutputUndefined(propShape[k])) {
+      } else if (mayOmitUndefined(propShape[k])) {
         doc.write(`if (${out} !== undefined || ${kx} in ${accessor}) ${outputVar}[${kx}] = ${out};`);
       } else {
         doc.write(`${outputVar}[${kx}] = ${out};`);
@@ -13455,6 +13934,9 @@ function fastPathAcceptsAbsence(schema) {
 function dropsWhenAbsent(schema) {
   return schema._zod.optin === "optional" && schema._zod.optout === "optional";
 }
+function mayOmitUndefined(schema) {
+  return (schema._zod.optin !== "defaulted" || schema._zod.optout === "optional") && mayOutputUndefined(schema);
+}
 function mayOutputUndefined(schema) {
   const def = schema._zod.def;
   switch (def.type) {
@@ -13511,9 +13993,15 @@ function generateNullableCheck(doc, ctx, schema, accessor, buildsValue = true) {
   doc.write(`}`);
   return outputVar;
 }
+function generateSizeGate(doc, schema, size) {
+  for (const [max, check2] of sizeCaps(schema._zod.def.checks)) {
+    doc.write(`if (${size} > ${numericOperand(max, check2._zod.def.check)}) return INVALID;`);
+  }
+}
 function generateArrayCheck(doc, ctx, schema, accessor, buildsValue = true) {
   const def = schema._zod.def;
   doc.write(`if (!Array.isArray(${accessor})) return INVALID;`);
+  generateSizeGate(doc, schema, `${accessor}.length`);
   const outputVar = buildsValue ? newVar(ctx) : null;
   const iVar = newVar(ctx);
   const elemVar = newVar(ctx);
@@ -13797,6 +14285,7 @@ function literalEquality(ctx, accessor, value) {
 }
 function generateIntersectionCheck(doc, ctx, schema, accessor) {
   const def = schema._zod.def;
+  ctx.definite = false;
   const leftOutput = compileChild(doc, ctx, def.left, accessor);
   const rightOutput = compileChild(doc, ctx, def.right, accessor);
   const mergeConst = addConstant(ctx, mergeValues);
@@ -13850,14 +14339,13 @@ function generateRecordCheck(doc, ctx, schema, accessor) {
   const keyIsBareString = keyDef.type === "string" && keyDef.format === void 0 && !keyDef.coerce && (keyDef.checks?.length ?? 0) === 0;
   if (!keyIsBareString) {
     const isLoose = def.mode === "loose";
-    const keyFast = addConstant(ctx, compileFn(def.keyType));
+    const keyFn = compileFn(def.keyType);
+    if (keyFn.definite === false)
+      ctx.definite = false;
+    const keyFast = addConstant(ctx, keyFn);
     const numericConst = addConstant(ctx, number);
-    const propIsEnumerableConst = addConstant(ctx, Object.prototype.propertyIsEnumerable);
     const outKeyVar = newVar(ctx);
-    doc.write(`for (const ${kVar} of Reflect.ownKeys(${accessor})) {`);
-    doc.indented((d) => {
-      d.write(`if (${kVar} === "__proto__") continue;`);
-      d.write(`if (!${propIsEnumerableConst}.call(${accessor}, ${kVar})) continue;`);
+    emitOwnKeys(doc, ctx, accessor, kVar, (d) => {
       d.write(`let ${outKeyVar} = ${keyFast}(${kVar});`);
       d.write(`if (${outKeyVar} === INVALID && typeof ${kVar} === "string" && ${numericConst}.test(${kVar})) ${outKeyVar} = ${keyFast}(Number(${kVar}));`);
       if (isLoose) {
@@ -13871,21 +14359,39 @@ function generateRecordCheck(doc, ctx, schema, accessor) {
       const valOutput = compileChild(d, ctx, def.valueType, valueVar);
       d.write(`${outputVar}[${outKeyVar}] = ${valOutput};`);
     });
-    doc.write(`}`);
     return outputVar;
   }
-  const propIsEnumerable = addConstant(ctx, Object.prototype.propertyIsEnumerable);
-  doc.write(`for (const ${kVar} of Reflect.ownKeys(${accessor})) {`);
-  doc.indented((d) => {
-    d.write(`if (${kVar} === "__proto__") continue;`);
-    d.write(`if (!${propIsEnumerable}.call(${accessor}, ${kVar})) continue;`);
-    d.write(`if (typeof ${kVar} !== "string") return INVALID;`);
+  emitOwnKeys(doc, ctx, accessor, kVar, (d) => {
     d.write(`const ${valVar} = ${accessor}[${kVar}];`);
     const valOutput = compileChild(d, ctx, def.valueType, valVar);
     d.write(`${outputVar}[${kVar}] = ${valOutput};`);
+  }, `return INVALID;`);
+  return outputVar;
+}
+function emitOwnKeys(doc, ctx, accessor, kVar, body, onSymbol) {
+  const propIsEnumerableConst = addConstant(ctx, Object.prototype.propertyIsEnumerable);
+  const symsVar = newVar(ctx);
+  const keysVar = newVar(ctx);
+  const iVar = newVar(ctx);
+  doc.write(`const ${symsVar} = Object.getOwnPropertySymbols(${accessor});`);
+  doc.write(`const ${keysVar} = Object.getOwnPropertyNames(${accessor});`);
+  doc.write(`for (let ${iVar} = 0; ${iVar} < ${keysVar}.length; ${iVar}++) {`);
+  doc.indented((d) => {
+    d.write(`const ${kVar} = ${keysVar}[${iVar}];`);
+    d.write(`if (${kVar} === "__proto__" || !${propIsEnumerableConst}.call(${accessor}, ${kVar})) continue;`);
+    body(d);
   });
   doc.write(`}`);
-  return outputVar;
+  doc.write(`for (let ${iVar} = 0; ${iVar} < ${symsVar}.length; ${iVar}++) {`);
+  doc.indented((d) => {
+    d.write(`const ${kVar} = ${symsVar}[${iVar}];`);
+    d.write(`if (!${propIsEnumerableConst}.call(${accessor}, ${kVar})) continue;`);
+    if (onSymbol)
+      d.write(onSymbol);
+    else
+      body(d);
+  });
+  doc.write(`}`);
 }
 function literalPropertyKey(ctx, key) {
   if (typeof key === "string")
@@ -13895,6 +14401,7 @@ function literalPropertyKey(ctx, key) {
 function generateMapCheck(doc, ctx, schema, accessor) {
   const def = schema._zod.def;
   doc.write(`if (!(${accessor} instanceof Map)) return INVALID;`);
+  generateSizeGate(doc, schema, `${accessor}.size`);
   const outputVar = newVar(ctx);
   const kVar = newVar(ctx);
   const valVar = newVar(ctx);
@@ -13911,6 +14418,7 @@ function generateMapCheck(doc, ctx, schema, accessor) {
 function generateSetCheck(doc, ctx, schema, accessor) {
   const def = schema._zod.def;
   doc.write(`if (!(${accessor} instanceof Set)) return INVALID;`);
+  generateSizeGate(doc, schema, `${accessor}.size`);
   const outputVar = newVar(ctx);
   const valVar = newVar(ctx);
   doc.write(`const ${outputVar} = new Set();`);
@@ -13938,7 +14446,7 @@ function generateTemplateLiteralCheck(doc, ctx, schema, accessor) {
 }
 function generateLazyCheck(doc, ctx, schema, accessor) {
   const def = schema._zod.def;
-  const getterConst = addConstant(ctx, def.getter);
+  const getterConst = addUserConstant(ctx, def.getter);
   const cacheConst = addConstant(ctx, { parser: null });
   doc.write(`if (!${cacheConst}.parser) {`);
   doc.indented((d) => {
@@ -13971,7 +14479,7 @@ function generatePipeCheck(doc, ctx, schema, accessor) {
         return INVALID;
       return fakePayload.issues.length === 0 ? result : INVALID;
     };
-    const helperConst = addConstant(ctx, helperFn);
+    const helperConst = addUserConstant(ctx, helperFn);
     const transformedVar = newVar(ctx);
     doc.write(`const ${transformedVar} = ${helperConst}(${inputOutput});`);
     doc.write(`if (${transformedVar} === INVALID) return INVALID;`);
@@ -13989,7 +14497,7 @@ function generateCustomCheck(doc, ctx, schema, accessor) {
     if (isAsyncFunction(def.fn)) {
       throw new ZodCompileAsyncError("z.compile: async custom predicates are not supported");
     }
-    const fnConst = addConstant(ctx, def.fn);
+    const fnConst = addUserConstant(ctx, def.fn);
     const throwAsyncConst = addConstant(ctx, throwAsync);
     const resVar = newVar(ctx);
     doc.write(`const ${resVar} = ${fnConst}(${accessor});`);
@@ -14022,7 +14530,7 @@ function generateCatchCheck(doc, ctx, schema, accessor) {
   });
   doc.write(`})();`);
   const innerConst = addConstant(ctx, def.innerType);
-  const catchConst = addConstant(ctx, def.catchValue);
+  const catchConst = addUserConstant(ctx, def.catchValue);
   const catchHelperConst = addConstant(ctx, runtimeCatch);
   doc.write(`if (${outputVar} === INVALID) {`);
   doc.indented((d) => {
@@ -14046,7 +14554,7 @@ function generateTransformCheck(doc, ctx, schema, accessor) {
         return INVALID;
       return fakePayload.issues.length === 0 ? result : INVALID;
     };
-    const helperConst = addConstant(ctx, helperFn);
+    const helperConst = addUserConstant(ctx, helperFn);
     const outputVar = newVar(ctx);
     doc.write(`const ${outputVar} = ${helperConst}(${accessor});`);
     doc.write(`if (${outputVar} === INVALID) return INVALID;`);
@@ -14056,20 +14564,18 @@ function generateTransformCheck(doc, ctx, schema, accessor) {
 }
 
 // ../node_modules/zod/v4/core/api.js
+function snapshotChecks(def) {
+  if (def.checks)
+    def.checks = [...def.checks];
+  return def;
+}
 // @__NO_SIDE_EFFECTS__
 function _string(Class2, params) {
-  return new Class2({
-    type: "string",
-    ...normalizeParams(params)
-  });
+  return new Class2(snapshotChecks({ type: "string", ...normalizeParams(params) }));
 }
 // @__NO_SIDE_EFFECTS__
 function _coercedString(Class2, params) {
-  return new Class2({
-    type: "string",
-    coerce: true,
-    ...normalizeParams(params)
-  });
+  return new Class2(snapshotChecks({ type: "string", coerce: true, ...normalizeParams(params) }));
 }
 // @__NO_SIDE_EFFECTS__
 function _email(Class2, params) {
@@ -14305,6 +14811,16 @@ function _creditCard(Class2, params) {
   });
 }
 // @__NO_SIDE_EFFECTS__
+function _iban(Class2, params) {
+  return new Class2({
+    type: "string",
+    format: "iban",
+    check: "string_format",
+    abort: false,
+    ...normalizeParams(params)
+  });
+}
+// @__NO_SIDE_EFFECTS__
 function _jwt(Class2, params) {
   return new Class2({
     type: "string",
@@ -14363,20 +14879,11 @@ function _isoDuration(Class2, params) {
 }
 // @__NO_SIDE_EFFECTS__
 function _number(Class2, params) {
-  return new Class2({
-    type: "number",
-    checks: [],
-    ...normalizeParams(params)
-  });
+  return new Class2(snapshotChecks({ type: "number", checks: [], ...normalizeParams(params) }));
 }
 // @__NO_SIDE_EFFECTS__
 function _coercedNumber(Class2, params) {
-  return new Class2({
-    type: "number",
-    coerce: true,
-    checks: [],
-    ...normalizeParams(params)
-  });
+  return new Class2(snapshotChecks({ type: "number", coerce: true, checks: [], ...normalizeParams(params) }));
 }
 // @__NO_SIDE_EFFECTS__
 function _int(Class2, params) {
@@ -14718,8 +15225,12 @@ function _property(property, schema, params) {
   });
 }
 // @__NO_SIDE_EFFECTS__
-function _properties(shape) {
-  return Object.entries(shape).map(([property, schema]) => new $ZodCheckProperty({ check: "property", property, schema }));
+function _properties(shape, params) {
+  return new $ZodCheckProperties({
+    check: "properties",
+    shape,
+    ...normalizeParams(params)
+  });
 }
 // @__NO_SIDE_EFFECTS__
 function _mime(types, params) {
@@ -15156,7 +15667,7 @@ function handleUnrepresentable(schema, ctx, json2, params, message) {
   Object.assign(json2, result);
   return true;
 }
-function process2(schema, ctx, _params = { path: [], schemaPath: [] }) {
+function processSchema(schema, ctx, _params = { path: [], schemaPath: [] }) {
   var _a3;
   const def = schema._zod.def;
   const seen = ctx.seen.get(schema);
@@ -15195,7 +15706,7 @@ function process2(schema, ctx, _params = { path: [], schemaPath: [] }) {
     if (parent) {
       if (!result.ref)
         result.ref = parent;
-      process2(parent, ctx, params);
+      processSchema(parent, ctx, params);
       ctx.seen.get(parent).isParent = true;
     }
   }
@@ -15302,7 +15813,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (seen.count > 1) {
       if (ctx.reused === "ref") {
         extractToDef(entry);
-        continue;
       }
     }
   }
@@ -15630,19 +16140,107 @@ function isTransforming(_schema, _ctx) {
 }
 var createToJSONSchemaMethod = (schema, processors = {}) => (params) => {
   const ctx = initializeContext({ ...params, processors });
-  process2(schema, ctx);
+  processSchema(schema, ctx);
   extractDefs(ctx, schema);
   return finalize(ctx, schema);
 };
 var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) => {
   const { libraryOptions, target } = params ?? {};
   const ctx = initializeContext({ ...libraryOptions ?? {}, target, io, processors });
-  process2(schema, ctx);
+  processSchema(schema, ctx);
   extractDefs(ctx, schema);
   return finalize(ctx, schema);
 };
 
 // ../node_modules/zod/v4/core/json-schema-processors.js
+var narrowMin = (agg, key, value) => {
+  if (agg[key] === void 0 || value > agg[key])
+    agg[key] = value;
+};
+var narrowMax = (agg, key, value) => {
+  if (agg[key] === void 0 || value < agg[key])
+    agg[key] = value;
+};
+var narrowBoth = (agg, value) => {
+  narrowMin(agg, "minimum", value);
+  narrowMax(agg, "maximum", value);
+};
+var addDivisor = (agg, value) => {
+  agg.multipleOf ?? (agg.multipleOf = []);
+  if (!agg.multipleOf.includes(value))
+    agg.multipleOf.push(value);
+};
+var addPattern = (agg, pattern) => {
+  agg.patterns ?? (agg.patterns = /* @__PURE__ */ new Set());
+  agg.patterns.add(pattern);
+};
+var intersectMime = (agg, mime) => {
+  agg.mime = agg.mime ? agg.mime.filter((m) => mime.includes(m)) : [...mime];
+};
+var setFormat = (agg, format) => {
+  agg.format = format;
+  if (format.includes("int"))
+    agg.isInt = true;
+};
+var minContributor = (agg, def) => narrowMin(agg, "minimum", def.minimum);
+var maxContributor = (agg, def) => narrowMax(agg, "maximum", def.maximum);
+var formatContributor = (ranges) => (agg, def) => {
+  setFormat(agg, def.format);
+  const [minimum, maximum] = ranges[def.format];
+  narrowMin(agg, "minimum", minimum);
+  narrowMax(agg, "maximum", maximum);
+};
+var contributors = {
+  greater_than: (agg, def) => narrowMin(agg, def.inclusive ? "minimum" : "exclusiveMinimum", def.value),
+  less_than: (agg, def) => narrowMax(agg, def.inclusive ? "maximum" : "exclusiveMaximum", def.value),
+  multiple_of: (agg, def) => addDivisor(agg, def.value),
+  number_format: formatContributor(NUMBER_FORMAT_RANGES),
+  bigint_format: formatContributor(BIGINT_FORMAT_RANGES),
+  min_length: minContributor,
+  max_length: maxContributor,
+  length_equals: (agg, def) => narrowBoth(agg, def.length),
+  min_size: minContributor,
+  max_size: maxContributor,
+  size_equals: (agg, def) => narrowBoth(agg, def.size),
+  string_format: (agg, def) => {
+    setFormat(agg, def.format);
+    if (def.pattern)
+      addPattern(agg, def.pattern);
+    if (def.format === "base64" || def.format === "base64url")
+      agg.contentEncoding = def.format;
+    if (def.local || def.precision === -1)
+      agg.laxFormat = true;
+  },
+  mime_type: (agg, def) => intersectMime(agg, def.mime)
+};
+function aggregateChecks(schema) {
+  const agg = {};
+  const def = schema._zod.def;
+  const list = schema._zod.traits.has("$ZodCheck") ? [schema, ...def.checks ?? []] : def.checks ?? [];
+  for (const ch of list)
+    contributors[ch._zod.def.check]?.(agg, ch._zod.def);
+  const bag = schema._zod.bag;
+  if (bag.minimum !== void 0)
+    narrowMin(agg, "minimum", bag.minimum);
+  if (bag.exclusiveMinimum !== void 0)
+    narrowMin(agg, "exclusiveMinimum", bag.exclusiveMinimum);
+  if (bag.maximum !== void 0)
+    narrowMax(agg, "maximum", bag.maximum);
+  if (bag.exclusiveMaximum !== void 0)
+    narrowMax(agg, "exclusiveMaximum", bag.exclusiveMaximum);
+  if (bag.multipleOf !== void 0)
+    addDivisor(agg, bag.multipleOf);
+  if (bag.format !== void 0) {
+    agg.format ?? (agg.format = bag.format);
+    if (bag.format.includes("int"))
+      agg.isInt = true;
+  }
+  if (bag.mime)
+    intersectMime(agg, bag.mime);
+  for (const pattern of bag.patterns ?? [])
+    addPattern(agg, pattern);
+  return agg;
+}
 var formatMap = {
   guid: "uuid",
   url: "uri",
@@ -15651,10 +16249,15 @@ var formatMap = {
   regex: ""
   // do not set
 };
+var exactPatterns = /* @__PURE__ */ new Map([
+  [base64Charset, base64],
+  [base64urlCharset, base64url]
+]);
+var exactPattern = (p) => exactPatterns.get(p) ?? p;
 var stringProcessor = (schema, ctx, _json, _params) => {
   const json2 = _json;
   json2.type = "string";
-  const { minimum, maximum, format, patterns, contentEncoding, laxFormat } = schema._zod.bag;
+  const { minimum, maximum, format, patterns, contentEncoding, laxFormat } = aggregateChecks(schema);
   if (typeof minimum === "number")
     json2.minLength = minimum;
   if (typeof maximum === "number")
@@ -15670,7 +16273,7 @@ var stringProcessor = (schema, ctx, _json, _params) => {
   if (contentEncoding)
     json2.contentEncoding = contentEncoding;
   if (patterns && patterns.size > 0) {
-    const patternList = [...patterns];
+    const patternList = [...patterns].map(exactPattern);
     if (patternList.length === 1)
       json2.pattern = patternList[0].source;
     else if (patternList.length > 1) {
@@ -15685,11 +16288,8 @@ var stringProcessor = (schema, ctx, _json, _params) => {
 };
 var numberProcessor = (schema, ctx, _json, params) => {
   const json2 = _json;
-  const { minimum, maximum, format, multipleOf, exclusiveMaximum, exclusiveMinimum } = schema._zod.bag;
-  if (typeof format === "string" && format.includes("int"))
-    json2.type = "integer";
-  else
-    json2.type = "number";
+  const { minimum, maximum, multipleOf, exclusiveMaximum, exclusiveMinimum, isInt } = aggregateChecks(schema);
+  json2.type = isInt ? "integer" : "number";
   const exMin = typeof exclusiveMinimum === "number" && exclusiveMinimum >= (minimum ?? Number.NEGATIVE_INFINITY);
   const exMax = typeof exclusiveMaximum === "number" && exclusiveMaximum <= (maximum ?? Number.POSITIVE_INFINITY);
   const legacy = ctx.target === "draft-04" || ctx.target === "openapi-3.0";
@@ -15713,11 +16313,19 @@ var numberProcessor = (schema, ctx, _json, params) => {
   } else if (typeof maximum === "number") {
     json2.maximum = maximum;
   }
-  if (typeof multipleOf === "number") {
-    if (Number.isFinite(multipleOf) && multipleOf !== 0)
-      json2.multipleOf = Math.abs(multipleOf);
-    else
-      handleUnrepresentable(schema, ctx, json2, params, `A multipleOf divisor of ${multipleOf} cannot be represented in JSON Schema`);
+  if (multipleOf) {
+    const divisors = /* @__PURE__ */ new Set();
+    for (const divisor of multipleOf) {
+      if (Number.isFinite(divisor) && divisor !== 0)
+        divisors.add(Math.abs(divisor));
+      else
+        handleUnrepresentable(schema, ctx, json2, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
+    }
+    const [first, ...rest] = divisors;
+    if (first !== void 0)
+      json2.multipleOf = first;
+    if (rest.length)
+      json2.allOf = [...json2.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
   }
 };
 var booleanProcessor = (_schema, _ctx, json2, _params) => {
@@ -15820,27 +16428,22 @@ var templateLiteralProcessor = (schema, _ctx, json2, _params) => {
 };
 var fileProcessor = (schema, _ctx, json2, _params) => {
   const _json = json2;
-  const file2 = {
-    type: "string",
-    format: "binary",
-    contentEncoding: "binary"
-  };
-  const { minimum, maximum, mime } = schema._zod.bag;
+  _json.type = "string";
+  _json.format = "binary";
+  _json.contentEncoding = "binary";
+  const { minimum, maximum, mime } = aggregateChecks(schema);
   if (minimum !== void 0)
-    file2.minLength = minimum;
+    _json.minLength = minimum;
   if (maximum !== void 0)
-    file2.maxLength = maximum;
-  if (mime) {
-    if (mime.length === 1) {
-      file2.contentMediaType = mime[0];
-      Object.assign(_json, file2);
-    } else {
-      Object.assign(_json, file2);
-      _json.anyOf = mime.map((m) => ({ contentMediaType: m }));
-    }
-  } else {
-    Object.assign(_json, file2);
-  }
+    _json.maxLength = maximum;
+  if (!mime)
+    return;
+  if (mime.length === 0)
+    _json.not = {};
+  else if (mime.length === 1)
+    _json.contentMediaType = mime[0];
+  else
+    _json.anyOf = mime.map((m) => ({ contentMediaType: m }));
 };
 var successProcessor = (_schema, _ctx, json2, _params) => {
   json2.type = "boolean";
@@ -15863,13 +16466,13 @@ var setProcessor = (schema, ctx, json2, params) => {
 var arrayProcessor = (schema, ctx, _json, params) => {
   const json2 = _json;
   const def = schema._zod.def;
-  const { minimum, maximum } = schema._zod.bag;
+  const { minimum, maximum } = aggregateChecks(schema);
   if (typeof minimum === "number")
     json2.minItems = minimum;
   if (typeof maximum === "number")
     json2.maxItems = maximum;
   json2.type = "array";
-  json2.items = process2(def.element, ctx, {
+  json2.items = processSchema(def.element, ctx, {
     ...params,
     path: [...params.path, "items"]
   });
@@ -15895,22 +16498,20 @@ var objectProcessor = (schema, ctx, _json, params) => {
   json2.type = "object";
   json2.properties = {};
   for (const key in shape) {
-    assignProp(json2.properties, key, process2(shape[key], ctx, {
+    assignProp(json2.properties, key, processSchema(shape[key], ctx, {
       ...params,
       path: [...params.path, "properties", key]
     }));
   }
-  const allKeys = new Set(Object.keys(shape));
-  const requiredKeys = new Set([...allKeys].filter((key) => {
+  const requiredKeys = [];
+  for (const key of Object.keys(shape)) {
     const field2 = def.shape[key];
-    if (ctx.io === "input") {
-      return inputOptin(field2) === void 0;
-    } else {
-      return field2._zod.optout === void 0;
+    if (ctx.io === "input" ? inputOptin(field2) === void 0 : field2._zod.optout === void 0) {
+      requiredKeys.push(key);
     }
-  }));
-  if (requiredKeys.size > 0) {
-    json2.required = Array.from(requiredKeys);
+  }
+  if (requiredKeys.length > 0) {
+    json2.required = requiredKeys;
   }
   if (def.catchall?._zod.def.type === "never") {
     json2.additionalProperties = false;
@@ -15918,7 +16519,7 @@ var objectProcessor = (schema, ctx, _json, params) => {
     if (ctx.io === "output")
       json2.additionalProperties = false;
   } else if (def.catchall) {
-    json2.additionalProperties = process2(def.catchall, ctx, {
+    json2.additionalProperties = processSchema(def.catchall, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
@@ -15927,7 +16528,7 @@ var objectProcessor = (schema, ctx, _json, params) => {
 var unionProcessor = (schema, ctx, json2, params) => {
   const def = schema._zod.def;
   const isExclusive = def.inclusive === false;
-  const options = def.options.map((x, i) => process2(x, ctx, {
+  const options = def.options.map((x, i) => processSchema(x, ctx, {
     ...params,
     path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
   }));
@@ -15939,11 +16540,11 @@ var unionProcessor = (schema, ctx, json2, params) => {
 };
 var intersectionProcessor = (schema, ctx, json2, params) => {
   const def = schema._zod.def;
-  const a = process2(def.left, ctx, {
+  const a = processSchema(def.left, ctx, {
     ...params,
     path: [...params.path, "allOf", 0]
   });
-  const b = process2(def.right, ctx, {
+  const b = processSchema(def.right, ctx, {
     ...params,
     path: [...params.path, "allOf", 1]
   });
@@ -15961,11 +16562,11 @@ var tupleProcessor = (schema, ctx, _json, params) => {
   json2.type = "array";
   const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
   const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
-  const prefixItems = def.items.map((x, i) => process2(x, ctx, {
+  const prefixItems = def.items.map((x, i) => processSchema(x, ctx, {
     ...params,
     path: [...params.path, prefixPath, i]
   }));
-  const rest = def.rest ? process2(def.rest, ctx, {
+  const rest = def.rest ? processSchema(def.rest, ctx, {
     ...params,
     path: [...params.path, restPath, ...ctx.target === "openapi-3.0" ? [def.items.length] : []]
   }) : null;
@@ -16013,7 +16614,7 @@ var tupleProcessor = (schema, ctx, _json, params) => {
     if (isClosed)
       json2.maxItems = maxItems;
   }
-  const { minimum, maximum } = schema._zod.bag;
+  const { minimum, maximum } = aggregateChecks(schema);
   if (typeof minimum === "number")
     json2.minItems = minimum;
   if (typeof maximum === "number")
@@ -16087,20 +16688,19 @@ var recordProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
   json2.type = "object";
   const keyType = def.keyType;
-  const keyBag = keyType._zod.bag;
-  const patterns = keyBag?.patterns;
+  const patterns = aggregateChecks(keyType).patterns;
   if (def.mode === "loose" && patterns && patterns.size > 0) {
-    const valueSchema = process2(def.valueType, ctx, {
+    const valueSchema = processSchema(def.valueType, ctx, {
       ...params,
       path: [...params.path, "patternProperties", "*"]
     });
     json2.patternProperties = {};
     for (const pattern of patterns) {
-      assignProp(json2.patternProperties, pattern.source, valueSchema);
+      assignProp(json2.patternProperties, exactPattern(pattern).source, valueSchema);
     }
   } else {
     if (ctx.target === "draft-07" || ctx.target === "draft-2020-12") {
-      json2.propertyNames = process2(def.keyType, ctx, {
+      json2.propertyNames = processSchema(def.keyType, ctx, {
         ...params,
         path: [...params.path, "propertyNames"]
       });
@@ -16112,7 +16712,7 @@ var recordProcessor = (schema, ctx, _json, params) => {
       }
       pending.push(schema);
     }
-    json2.additionalProperties = process2(def.valueType, ctx, {
+    json2.additionalProperties = processSchema(def.valueType, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
@@ -16128,7 +16728,7 @@ var recordProcessor = (schema, ctx, _json, params) => {
 };
 var nullableProcessor = (schema, ctx, json2, params) => {
   const def = schema._zod.def;
-  const inner = process2(def.innerType, ctx, params);
+  const inner = processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   if (ctx.target === "openapi-3.0") {
     seen.ref = def.innerType;
@@ -16139,7 +16739,7 @@ var nullableProcessor = (schema, ctx, json2, params) => {
 };
 var nonoptionalProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
-  process2(def.innerType, ctx, params);
+  processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
@@ -16159,7 +16759,7 @@ function serializeDefaultValue(value, schema, ctx, json2, params) {
 }
 var defaultProcessor = (schema, ctx, json2, params) => {
   const def = schema._zod.def;
-  process2(def.innerType, ctx, params);
+  processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   const value = serializeDefaultValue(def.defaultValue, schema, ctx, json2, params);
@@ -16168,7 +16768,7 @@ var defaultProcessor = (schema, ctx, json2, params) => {
 };
 var prefaultProcessor = (schema, ctx, json2, params) => {
   const def = schema._zod.def;
-  process2(def.innerType, ctx, params);
+  processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   if (ctx.io !== "input")
@@ -16179,7 +16779,7 @@ var prefaultProcessor = (schema, ctx, json2, params) => {
 };
 var catchProcessor = (schema, ctx, json2, params) => {
   const def = schema._zod.def;
-  process2(def.innerType, ctx, params);
+  processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   let catchValue;
@@ -16195,32 +16795,32 @@ var pipeProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
   const inIsTransform = def.in._zod.traits.has("$ZodTransform");
   const innerType = ctx.io === "input" ? inIsTransform ? def.out : def.in : def.out;
-  process2(innerType, ctx, params);
+  processSchema(innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = innerType;
 };
 var readonlyProcessor = (schema, ctx, json2, params) => {
   const def = schema._zod.def;
-  process2(def.innerType, ctx, params);
+  processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   json2.readOnly = true;
 };
 var promiseProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
-  process2(def.innerType, ctx, params);
+  processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
 var optionalProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
-  process2(def.innerType, ctx, params);
+  processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
 var lazyProcessor = (schema, ctx, _json, params) => {
   const innerType = schema._zod.innerType;
-  process2(innerType, ctx, params);
+  processSchema(innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = innerType;
 };
@@ -16272,7 +16872,7 @@ function toJSONSchema(input2, params) {
     const defs = {};
     for (const entry of registry2._idmap.entries()) {
       const [_, schema] = entry;
-      process2(schema, ctx2);
+      processSchema(schema, ctx2);
     }
     const schemas = {};
     const external = {
@@ -16295,7 +16895,7 @@ function toJSONSchema(input2, params) {
     return { schemas };
   }
   const ctx = initializeContext({ ...params, processors: allProcessors });
-  process2(input2, ctx);
+  processSchema(input2, ctx);
   extractDefs(ctx, input2);
   return finalize(ctx, input2);
 }
@@ -16354,7 +16954,7 @@ var JSONSchemaGenerator = class {
    * This must be called before emit().
    */
   process(schema, _params = { path: [], schemaPath: [] }) {
-    return process2(schema, this.ctx, _params);
+    return processSchema(schema, this.ctx, _params);
   }
   /**
    * Emit the final JSON Schema after processing.
@@ -16411,12 +17011,14 @@ __export(schemas_exports2, {
   ZodFile: () => ZodFile,
   ZodFunction: () => ZodFunction,
   ZodGUID: () => ZodGUID,
+  ZodIBAN: () => ZodIBAN,
   ZodIPv4: () => ZodIPv4,
   ZodIPv6: () => ZodIPv6,
   ZodISODate: () => ZodISODate,
   ZodISODateTime: () => ZodISODateTime,
   ZodISODuration: () => ZodISODuration,
   ZodISOTime: () => ZodISOTime,
+  ZodInstanceOf: () => ZodInstanceOf,
   ZodIntersection: () => ZodIntersection,
   ZodJWT: () => ZodJWT,
   ZodKSUID: () => ZodKSUID,
@@ -16475,6 +17077,7 @@ __export(schemas_exports2, {
   creditCard: () => creditCard2,
   cuid: () => cuid3,
   cuid2: () => cuid22,
+  currencyCode: () => currencyCode2,
   custom: () => custom,
   date: () => date2,
   describe: () => describe2,
@@ -16493,6 +17096,7 @@ __export(schemas_exports2, {
   hex: () => hex2,
   hostname: () => hostname2,
   httpUrl: () => httpUrl,
+  iban: () => iban2,
   instanceof: () => _instanceof,
   int: () => int,
   int32: () => int32,
@@ -16795,6 +17399,12 @@ var ZodType = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
   set spa(value) {
     util_exports.own(this, "spa", value);
   },
+  validate(data, params) {
+    return validate(this, data, params);
+  },
+  validateAsync(data, params) {
+    return validateAsync(this, data, params);
+  },
   encode: function _encode2(data, params) {
     return encode2(this, data, params, { callee: _encode2 });
   },
@@ -16831,61 +17441,65 @@ var ZodType = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
     return this._zod.def;
   }
 });
-var _ZodString = /* @__PURE__ */ $constructor("_ZodString", (inst, def) => {
-  $ZodString.init(inst, def);
-  ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => stringProcessor(inst, ctx, json2, params);
-  const bag = inst._zod.bag;
-  inst.format = bag.format ?? null;
-  inst.minLength = bag.minimum ?? null;
-  inst.maxLength = bag.maximum ?? null;
-}, {
-  regex(...args) {
-    return this.check(_regex(...args));
+var _ZodString = /* @__PURE__ */ $constructor(
+  "_ZodString",
+  (inst, def) => {
+    $ZodString.init(inst, def);
+    ZodType.init(inst, def);
+    inst._zod.processJSONSchema = (ctx, json2, params) => stringProcessor(inst, ctx, json2, params);
   },
-  includes(...args) {
-    return this.check(_includes(...args));
-  },
-  startsWith(...args) {
-    return this.check(_startsWith(...args));
-  },
-  endsWith(...args) {
-    return this.check(_endsWith(...args));
-  },
-  min(...args) {
-    return this.check(_minLength(...args));
-  },
-  max(...args) {
-    return this.check(_maxLength(...args));
-  },
-  length(...args) {
-    return this.check(_length(...args));
-  },
-  nonempty(...args) {
-    return this.check(_minLength(1, ...args));
-  },
-  lowercase(params) {
-    return this.check(_lowercase(params));
-  },
-  uppercase(params) {
-    return this.check(_uppercase(params));
-  },
-  trim() {
-    return this.check(_trim());
-  },
-  normalize(...args) {
-    return this.check(_normalize(...args));
-  },
-  toLowerCase() {
-    return this.check(_toLowerCase());
-  },
-  toUpperCase() {
-    return this.check(_toUpperCase());
-  },
-  slugify() {
-    return this.check(_slugify());
-  }
-});
+  /* @__PURE__ */ util_exports.derived({
+    format: (inst) => aggregateChecks(inst).format ?? null,
+    minLength: (inst) => aggregateChecks(inst).minimum ?? null,
+    maxLength: (inst) => aggregateChecks(inst).maximum ?? null
+  }, {
+    regex(...args) {
+      return this.check(_regex(...args));
+    },
+    includes(...args) {
+      return this.check(_includes(...args));
+    },
+    startsWith(...args) {
+      return this.check(_startsWith(...args));
+    },
+    endsWith(...args) {
+      return this.check(_endsWith(...args));
+    },
+    min(...args) {
+      return this.check(_minLength(...args));
+    },
+    max(...args) {
+      return this.check(_maxLength(...args));
+    },
+    length(...args) {
+      return this.check(_length(...args));
+    },
+    nonempty(...args) {
+      return this.check(_minLength(1, ...args));
+    },
+    lowercase(params) {
+      return this.check(_lowercase(params));
+    },
+    uppercase(params) {
+      return this.check(_uppercase(params));
+    },
+    trim() {
+      return this.check(_trim());
+    },
+    normalize(...args) {
+      return this.check(_normalize(...args));
+    },
+    toLowerCase() {
+      return this.check(_toLowerCase());
+    },
+    toUpperCase() {
+      return this.check(_toUpperCase());
+    },
+    slugify() {
+      return this.check(_slugify());
+    }
+  })
+);
 var ZodString = /* @__PURE__ */ $constructor("ZodString", (inst, def) => {
   $ZodString.init(inst, def);
   _ZodString.init(inst, def);
@@ -17031,8 +17645,8 @@ function url(params) {
 }
 function httpUrl(params) {
   return _url(ZodURL, {
-    protocol: regexes_exports.httpProtocol,
-    hostname: regexes_exports.domain,
+    protocol: httpProtocol,
+    hostname: domain,
     ...util_exports.normalizeParams(params)
   });
 }
@@ -17148,6 +17762,13 @@ var ZodCreditCard = /* @__PURE__ */ $constructor("ZodCreditCard", (inst, def) =>
 function creditCard2(params) {
   return _creditCard(ZodCreditCard, params);
 }
+var ZodIBAN = /* @__PURE__ */ $constructor("ZodIBAN", (inst, def) => {
+  $ZodIBAN.init(inst, def);
+  ZodStringFormat.init(inst, def);
+});
+function iban2(params) {
+  return _iban(ZodIBAN, params);
+}
 var ZodJWT = /* @__PURE__ */ $constructor("ZodJWT", (inst, def) => {
   $ZodJWT.init(inst, def);
   ZodStringFormat.init(inst, def);
@@ -17163,10 +17784,13 @@ function stringFormat(format, fnOrRegex, _params = {}) {
   return _stringFormat(ZodCustomStringFormat, format, fnOrRegex, _params);
 }
 function hostname2(_params) {
-  return _stringFormat(ZodCustomStringFormat, "hostname", regexes_exports.hostname, _params);
+  return _stringFormat(ZodCustomStringFormat, "hostname", hostname, _params);
 }
 function hex2(_params) {
-  return _stringFormat(ZodCustomStringFormat, "hex", regexes_exports.hex, _params);
+  return _stringFormat(ZodCustomStringFormat, "hex", hex, _params);
+}
+function currencyCode2(_params) {
+  return _stringFormat(ZodCustomStringFormat, "currency_code", currencyCode, _params);
 }
 function hash(alg, params) {
   const enc = params?.enc ?? "hex";
@@ -17176,63 +17800,76 @@ function hash(alg, params) {
     throw new Error(`Unrecognized hash format: ${format}`);
   return _stringFormat(ZodCustomStringFormat, format, regex, params);
 }
-var ZodNumber = /* @__PURE__ */ $constructor("ZodNumber", (inst, def) => {
-  $ZodNumber.init(inst, def);
-  ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => numberProcessor(inst, ctx, json2, params);
-  const bag = inst._zod.bag;
-  inst.minValue = Math.max(bag.minimum ?? Number.NEGATIVE_INFINITY, bag.exclusiveMinimum ?? Number.NEGATIVE_INFINITY) ?? null;
-  inst.maxValue = Math.min(bag.maximum ?? Number.POSITIVE_INFINITY, bag.exclusiveMaximum ?? Number.POSITIVE_INFINITY) ?? null;
-  inst.isInt = (bag.format ?? "").includes("int") || Number.isSafeInteger(bag.multipleOf ?? 0.5);
-  inst.isFinite = true;
-  inst.format = bag.format ?? null;
-}, {
-  gt(value, params) {
-    return this.check(_gt(value, params));
+var ZodNumber = /* @__PURE__ */ $constructor(
+  "ZodNumber",
+  (inst, def) => {
+    $ZodNumber.init(inst, def);
+    ZodType.init(inst, def);
+    inst._zod.processJSONSchema = (ctx, json2, params) => numberProcessor(inst, ctx, json2, params);
+    inst.isFinite = true;
   },
-  gte(value, params) {
-    return this.check(_gte(value, params));
-  },
-  min(value, params) {
-    return this.check(_gte(value, params));
-  },
-  lt(value, params) {
-    return this.check(_lt(value, params));
-  },
-  lte(value, params) {
-    return this.check(_lte(value, params));
-  },
-  max(value, params) {
-    return this.check(_lte(value, params));
-  },
-  int(params) {
-    return this.check(int(params));
-  },
-  safe(params) {
-    return this.check(int(params));
-  },
-  positive(params) {
-    return this.check(_gt(0, params));
-  },
-  nonnegative(params) {
-    return this.check(_gte(0, params));
-  },
-  negative(params) {
-    return this.check(_lt(0, params));
-  },
-  nonpositive(params) {
-    return this.check(_lte(0, params));
-  },
-  multipleOf(value, params) {
-    return this.check(_multipleOf(value, params));
-  },
-  step(value, params) {
-    return this.check(_multipleOf(value, params));
-  },
-  finite() {
-    return this;
-  }
-});
+  /* @__PURE__ */ util_exports.derived({
+    minValue: (inst) => {
+      const { minimum, exclusiveMinimum } = aggregateChecks(inst);
+      return Math.max(minimum ?? Number.NEGATIVE_INFINITY, exclusiveMinimum ?? Number.NEGATIVE_INFINITY);
+    },
+    maxValue: (inst) => {
+      const { maximum, exclusiveMaximum } = aggregateChecks(inst);
+      return Math.min(maximum ?? Number.POSITIVE_INFINITY, exclusiveMaximum ?? Number.POSITIVE_INFINITY);
+    },
+    isInt: (inst) => {
+      const { isInt, multipleOf } = aggregateChecks(inst);
+      return !!isInt || !!multipleOf?.some(Number.isSafeInteger);
+    },
+    format: (inst) => aggregateChecks(inst).format ?? null
+  }, {
+    gt(value, params) {
+      return this.check(_gt(value, params));
+    },
+    gte(value, params) {
+      return this.check(_gte(value, params));
+    },
+    min(value, params) {
+      return this.check(_gte(value, params));
+    },
+    lt(value, params) {
+      return this.check(_lt(value, params));
+    },
+    lte(value, params) {
+      return this.check(_lte(value, params));
+    },
+    max(value, params) {
+      return this.check(_lte(value, params));
+    },
+    int(params) {
+      return this.check(int(params));
+    },
+    safe(params) {
+      return this.check(int(params));
+    },
+    positive(params) {
+      return this.check(_gt(0, params));
+    },
+    nonnegative(params) {
+      return this.check(_gte(0, params));
+    },
+    negative(params) {
+      return this.check(_lt(0, params));
+    },
+    nonpositive(params) {
+      return this.check(_lte(0, params));
+    },
+    multipleOf(value, params) {
+      return this.check(_multipleOf(value, params));
+    },
+    step(value, params) {
+      return this.check(_multipleOf(value, params));
+    },
+    finite() {
+      return this;
+    }
+  })
+);
 function number2(params) {
   return _number(ZodNumber, params);
 }
@@ -17263,49 +17900,53 @@ var ZodBoolean = /* @__PURE__ */ $constructor("ZodBoolean", (inst, def) => {
 function boolean2(params) {
   return _boolean(ZodBoolean, params);
 }
-var ZodBigInt = /* @__PURE__ */ $constructor("ZodBigInt", (inst, def) => {
-  $ZodBigInt.init(inst, def);
-  ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => bigintProcessor(inst, ctx, json2, params);
-  const bag = inst._zod.bag;
-  inst.minValue = bag.minimum ?? null;
-  inst.maxValue = bag.maximum ?? null;
-  inst.format = bag.format ?? null;
-}, {
-  gte(value, params) {
-    return this.check(_gte(value, params));
+var ZodBigInt = /* @__PURE__ */ $constructor(
+  "ZodBigInt",
+  (inst, def) => {
+    $ZodBigInt.init(inst, def);
+    ZodType.init(inst, def);
+    inst._zod.processJSONSchema = (ctx, json2, params) => bigintProcessor(inst, ctx, json2, params);
   },
-  min(value, params) {
-    return this.check(_gte(value, params));
-  },
-  gt(value, params) {
-    return this.check(_gt(value, params));
-  },
-  lt(value, params) {
-    return this.check(_lt(value, params));
-  },
-  lte(value, params) {
-    return this.check(_lte(value, params));
-  },
-  max(value, params) {
-    return this.check(_lte(value, params));
-  },
-  positive(params) {
-    return this.check(_gt(BigInt(0), params));
-  },
-  negative(params) {
-    return this.check(_lt(BigInt(0), params));
-  },
-  nonpositive(params) {
-    return this.check(_lte(BigInt(0), params));
-  },
-  nonnegative(params) {
-    return this.check(_gte(BigInt(0), params));
-  },
-  multipleOf(value, params) {
-    return this.check(_multipleOf(value, params));
-  }
-});
+  /* @__PURE__ */ util_exports.derived({
+    minValue: (inst) => aggregateChecks(inst).minimum ?? null,
+    maxValue: (inst) => aggregateChecks(inst).maximum ?? null,
+    format: (inst) => aggregateChecks(inst).format ?? null
+  }, {
+    gte(value, params) {
+      return this.check(_gte(value, params));
+    },
+    min(value, params) {
+      return this.check(_gte(value, params));
+    },
+    gt(value, params) {
+      return this.check(_gt(value, params));
+    },
+    lt(value, params) {
+      return this.check(_lt(value, params));
+    },
+    lte(value, params) {
+      return this.check(_lte(value, params));
+    },
+    max(value, params) {
+      return this.check(_lte(value, params));
+    },
+    positive(params) {
+      return this.check(_gt(BigInt(0), params));
+    },
+    negative(params) {
+      return this.check(_lt(BigInt(0), params));
+    },
+    nonpositive(params) {
+      return this.check(_lte(BigInt(0), params));
+    },
+    nonnegative(params) {
+      return this.check(_gte(BigInt(0), params));
+    },
+    multipleOf(value, params) {
+      return this.check(_multipleOf(value, params));
+    }
+  })
+);
 function bigint2(params) {
   return _bigint(ZodBigInt, params);
 }
@@ -17375,16 +18016,26 @@ var ZodVoid = /* @__PURE__ */ $constructor("ZodVoid", (inst, def) => {
 function _void2(params) {
   return _void(ZodVoid, params);
 }
-var ZodDate = /* @__PURE__ */ $constructor("ZodDate", (inst, def) => {
-  $ZodDate.init(inst, def);
-  ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => dateProcessor(inst, ctx, json2, params);
-  inst.min = (value, params) => inst.check(_gte(value, params));
-  inst.max = (value, params) => inst.check(_lte(value, params));
-  const c = inst._zod.bag;
-  inst.minDate = c.minimum ? new Date(c.minimum) : null;
-  inst.maxDate = c.maximum ? new Date(c.maximum) : null;
-});
+var ZodDate = /* @__PURE__ */ $constructor(
+  "ZodDate",
+  (inst, def) => {
+    $ZodDate.init(inst, def);
+    ZodType.init(inst, def);
+    inst._zod.processJSONSchema = (ctx, json2, params) => dateProcessor(inst, ctx, json2, params);
+    inst.min = (value, params) => inst.check(_gte(value, params));
+    inst.max = (value, params) => inst.check(_lte(value, params));
+  },
+  /* @__PURE__ */ util_exports.derived({
+    minDate: (inst) => {
+      const { minimum } = aggregateChecks(inst);
+      return minimum ? new Date(minimum) : null;
+    },
+    maxDate: (inst) => {
+      const { maximum } = aggregateChecks(inst);
+      return maximum ? new Date(maximum) : null;
+    }
+  }, {})
+);
 function date2(params) {
   return _date(ZodDate, params);
 }
@@ -17429,19 +18080,19 @@ var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
     return _enum2(Object.keys(this._zod.def.shape));
   },
   catchall(catchall) {
-    return this.clone({ ...this._zod.def, catchall });
+    return this.clone(util_exports.mergeDefs(this._zod.def, { catchall }));
   },
   passthrough() {
-    return this.clone({ ...this._zod.def, catchall: unknown() });
+    return this.clone(util_exports.mergeDefs(this._zod.def, { catchall: unknown() }));
   },
   loose() {
-    return this.clone({ ...this._zod.def, catchall: unknown() });
+    return this.clone(util_exports.mergeDefs(this._zod.def, { catchall: unknown() }));
   },
   strict() {
-    return this.clone({ ...this._zod.def, catchall: never() });
+    return this.clone(util_exports.mergeDefs(this._zod.def, { catchall: never() }));
   },
   strip() {
-    return this.clone({ ...this._zod.def, catchall: void 0 });
+    return this.clone(util_exports.mergeDefs(this._zod.def, { catchall: void 0 }));
   },
   extend(incoming) {
     return util_exports.extend(this, incoming);
@@ -17660,7 +18311,7 @@ var ZodEnum = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
   ZodType.init(inst, def);
   inst._zod.processJSONSchema = (ctx, json2, params) => enumProcessor(inst, ctx, json2, params);
   inst.enum = def.entries;
-  inst.options = Object.values(def.entries);
+  inst.options = [...inst._zod.values];
   const keys = new Set(Object.keys(def.entries));
   inst.extract = (values, params) => {
     const newEntries = {};
@@ -18023,8 +18674,15 @@ function superRefine(fn, params) {
 }
 var describe2 = describe;
 var meta2 = meta;
+var ZodInstanceOf = /* @__PURE__ */ $constructor("ZodInstanceOf", (inst, def) => {
+  ZodCustom.init(inst, def);
+}, {
+  properties(shape, params) {
+    return this.check(_properties(shape, params));
+  }
+});
 function _instanceof(cls, params = {}) {
-  const inst = new ZodCustom({
+  const inst = new ZodInstanceOf({
     type: "custom",
     check: "custom",
     fn: (data) => data instanceof cls,
@@ -18229,26 +18887,187 @@ function resolveRef(ref, ctx) {
   }
   throw new Error(`Reference not found: ${ref}`);
 }
-function checkPropertyNames(objectSchema, keySchema) {
+function checkObjectGuards(objectSchema, guards) {
   const guard = z.transform((value) => value).check((payload) => {
     const value = payload.value;
     if (typeof value !== "object" || value === null || Array.isArray(value))
       return;
-    for (const key of Object.getOwnPropertyNames(value)) {
-      const result = keySchema.safeParse(key);
-      if (result.success)
-        continue;
+    const keys = Object.getOwnPropertyNames(value);
+    if (guards.minProperties !== void 0 && keys.length < guards.minProperties) {
       payload.issues.push({
-        code: "invalid_key",
-        origin: "record",
-        issues: result.error.issues,
-        input: key,
-        path: [key],
+        origin: "object",
+        code: "too_small",
+        minimum: guards.minProperties,
+        inclusive: true,
+        message: `Too small: expected object to have >=${guards.minProperties} properties`,
+        input: value,
+        inst: objectSchema,
         continue: true
       });
     }
+    if (guards.maxProperties !== void 0 && keys.length > guards.maxProperties) {
+      payload.issues.push({
+        origin: "object",
+        code: "too_big",
+        maximum: guards.maxProperties,
+        inclusive: true,
+        message: `Too big: expected object to have <=${guards.maxProperties} properties`,
+        input: value,
+        inst: objectSchema,
+        continue: true
+      });
+    }
+    if (guards.keySchema) {
+      for (const key of keys) {
+        const result = guards.keySchema.safeParse(key);
+        if (result.success)
+          continue;
+        payload.issues.push({
+          code: "invalid_key",
+          origin: "record",
+          issues: result.error.issues,
+          input: key,
+          path: [key],
+          continue: true
+        });
+      }
+    }
   });
   return guard.pipe(objectSchema);
+}
+function canonicalKey(value, seen) {
+  if (value === null)
+    return "z";
+  const type = typeof value;
+  if (type !== "object") {
+    if (type === "number" && Number.isNaN(value))
+      return null;
+    const raw = String(value);
+    return `${type[0]}${raw.length}:${raw}`;
+  }
+  if (seen.has(value))
+    return null;
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      const parts2 = [];
+      for (const item of value) {
+        const key = canonicalKey(item, seen);
+        if (key === null)
+          return null;
+        parts2.push(key);
+      }
+      return `a${parts2.length}:[${parts2.join(",")}]`;
+    }
+    const keys = Object.keys(value).sort();
+    const parts = [];
+    for (const k of keys) {
+      const key = canonicalKey(value[k], seen);
+      if (key === null)
+        return null;
+      parts.push(`${k.length}:${k}=${key}`);
+    }
+    return `o${parts.length}:{${parts.join(",")}}`;
+  } finally {
+    seen.delete(value);
+  }
+}
+var SCHEMA_KEYWORDS = /* @__PURE__ */ new Set([
+  "items",
+  "prefixItems",
+  "additionalItems",
+  "additionalProperties",
+  "contains",
+  "propertyNames",
+  "not",
+  "if",
+  "then",
+  "else",
+  "allOf",
+  "anyOf",
+  "oneOf",
+  "unevaluatedItems",
+  "unevaluatedProperties",
+  "contentSchema"
+]);
+var SCHEMA_MAP_KEYWORDS = /* @__PURE__ */ new Set([
+  "properties",
+  "patternProperties",
+  "dependentSchemas",
+  "dependencies",
+  "$defs",
+  "definitions"
+]);
+function containsRef(value) {
+  if (typeof value !== "object" || value === null)
+    return false;
+  if (Array.isArray(value))
+    return value.some(containsRef);
+  if (typeof value.$ref === "string")
+    return true;
+  return Object.entries(value).some(([key, sub]) => {
+    if (SCHEMA_KEYWORDS.has(key))
+      return containsRef(sub);
+    if (!SCHEMA_MAP_KEYWORDS.has(key) || typeof sub !== "object" || sub === null)
+      return false;
+    return Object.values(sub).some(containsRef);
+  });
+}
+function plural(n) {
+  return n === 1 ? "element" : "elements";
+}
+function checkArrayGuards(arraySchema, guards) {
+  const guard = z.transform((value) => value).check((payload) => {
+    const items = payload.value;
+    if (!Array.isArray(items))
+      return;
+    if (guards.uniqueItems === true) {
+      const firstSeen = /* @__PURE__ */ new Map();
+      for (let i = 0; i < items.length; i++) {
+        const key = canonicalKey(items[i], /* @__PURE__ */ new Set());
+        if (key === null)
+          continue;
+        const first = firstSeen.get(key);
+        if (first === void 0) {
+          firstSeen.set(key, i);
+          continue;
+        }
+        payload.issues.push({
+          code: "custom",
+          message: `Array items must be unique: element at index ${i} duplicates the one at index ${first}`,
+          input: items,
+          path: [i],
+          continue: true
+        });
+      }
+    }
+    if (guards.containsSchema) {
+      const minContains = guards.minContains ?? 1;
+      const ceiling = guards.maxContains !== void 0 ? guards.maxContains + 1 : Number.POSITIVE_INFINITY;
+      let matches = 0;
+      for (const item of items) {
+        if (guards.containsSchema.safeParse(item).success && ++matches >= ceiling)
+          break;
+      }
+      if (matches < minContains) {
+        payload.issues.push({
+          code: "custom",
+          message: `Array must contain at least ${minContains} matching ${plural(minContains)}; found ${matches}`,
+          input: items,
+          continue: true
+        });
+      }
+      if (guards.maxContains !== void 0 && matches > guards.maxContains) {
+        payload.issues.push({
+          code: "custom",
+          message: `Array must contain at most ${guards.maxContains} matching ${plural(guards.maxContains)}`,
+          input: items,
+          continue: true
+        });
+      }
+    }
+  });
+  return guard.pipe(arraySchema);
 }
 function getTupleRest(restSchema, ctx) {
   if (restSchema === false) {
@@ -18379,6 +19198,8 @@ function convertBaseSchema(schema, ctx) {
           stringSchema = stringSchema.check(z.e164());
         } else if (format === "credit_card") {
           stringSchema = stringSchema.check(z.creditCard());
+        } else if (format === "iban") {
+          stringSchema = stringSchema.check(z.iban());
         } else if (format === "jwt") {
           stringSchema = stringSchema.check(z.jwt());
         } else if (format === "emoji") {
@@ -18511,9 +19332,16 @@ function convertBaseSchema(schema, ctx) {
           zodSchema = objectSchema.passthrough();
         }
       }
-      if (schema.propertyNames !== void 0 && schema.propertyNames !== true) {
-        const keyJSONSchema = typeof schema.propertyNames === "object" && schema.propertyNames.type === void 0 ? { type: "string", ...schema.propertyNames } : schema.propertyNames;
-        zodSchema = checkPropertyNames(zodSchema, convertSchema(keyJSONSchema, ctx));
+      const hasKeyGuard = schema.propertyNames !== void 0 && schema.propertyNames !== true;
+      const minProperties = typeof schema.minProperties === "number" ? schema.minProperties : void 0;
+      const maxProperties = typeof schema.maxProperties === "number" ? schema.maxProperties : void 0;
+      if (hasKeyGuard || minProperties !== void 0 || maxProperties !== void 0) {
+        let keySchema;
+        if (hasKeyGuard) {
+          const keyJSONSchema = typeof schema.propertyNames === "object" && schema.propertyNames.type === void 0 ? { type: "string", ...schema.propertyNames } : schema.propertyNames;
+          keySchema = convertSchema(keyJSONSchema, ctx);
+        }
+        zodSchema = checkObjectGuards(zodSchema, { keySchema, minProperties, maxProperties });
       }
       break;
     }
@@ -18558,6 +19386,14 @@ function convertBaseSchema(schema, ctx) {
         zodSchema = arraySchema;
       } else {
         zodSchema = z.array(z.any());
+      }
+      if (schema.uniqueItems === true || schema.contains !== void 0) {
+        zodSchema = checkArrayGuards(zodSchema, {
+          uniqueItems: schema.uniqueItems === true,
+          containsSchema: schema.contains !== void 0 ? convertSchema(schema.contains, ctx) : void 0,
+          minContains: typeof schema.minContains === "number" ? schema.minContains : void 0,
+          maxContains: typeof schema.maxContains === "number" ? schema.maxContains : void 0
+        });
       }
       break;
     }
@@ -18616,8 +19452,23 @@ function convertSchema(schema, ctx) {
       extraMeta[key] = schema[key];
     }
   }
-  if (schema.propertyNames !== void 0 && schema.type === "object" && schema.$ref === void 0) {
-    extraMeta.propertyNames = schema.propertyNames;
+  if (schema.type === "object" && schema.$ref === void 0) {
+    if (schema.propertyNames !== void 0 && !containsRef(schema.propertyNames)) {
+      extraMeta.propertyNames = schema.propertyNames;
+    }
+    for (const key of ["minProperties", "maxProperties"]) {
+      if (schema[key] !== void 0)
+        extraMeta[key] = schema[key];
+    }
+  }
+  if (schema.type === "array" && schema.$ref === void 0) {
+    if (schema.contains !== void 0 && !containsRef(schema.contains)) {
+      extraMeta.contains = schema.contains;
+    }
+    for (const key of ["uniqueItems", "minContains", "maxContains"]) {
+      if (schema[key] !== void 0)
+        extraMeta[key] = schema[key];
+    }
   }
   for (const key of Object.keys(schema)) {
     if (!RECOGNIZED_KEYS.has(key)) {
@@ -18880,7 +19731,6 @@ function date4(params) {
 // ../packages/contracts/src/common.ts
 var API_VERSION = "v1";
 var API_PREFIX = `/api/${API_VERSION}`;
-var WS_PROTOCOL_VERSION = 1;
 var SCHEMA_VERSIONS = {
   entities: 1,
   playlistJson: 1,
@@ -18947,61 +19797,6 @@ var ProblemDetails = external_exports.object({
   retryAfterSeconds: external_exports.number().int().optional()
 });
 
-// ../packages/contracts/src/capabilities.ts
-var CapabilityState = external_exports.enum([
-  "available",
-  "requires_auth",
-  "restricted",
-  "unsupported",
-  "temporarily_unavailable"
-]);
-var GroupSyncGrade = external_exports.enum(["exact", "near", "best_effort", "unsupported"]);
-var ProviderCapabilities = external_exports.object({
-  metadata: CapabilityState,
-  search: CapabilityState,
-  preview: CapabilityState,
-  playback: CapabilityState,
-  importLikes: CapabilityState,
-  importPlaylists: CapabilityState,
-  creatorDownload: CapabilityState,
-  userOwnedDownload: CapabilityState,
-  groupSync: GroupSyncGrade,
-  eq: CapabilityState,
-  reason: external_exports.string().max(400).optional().describe('Human-readable explanation for "Why unavailable?"')
-});
-var ProviderHealth = external_exports.object({
-  provider: ProviderId,
-  status: external_exports.enum(["ok", "degraded", "down", "unconfigured", "disabled"]),
-  circuit: external_exports.enum(["closed", "open", "half-open"]),
-  latencyMs: external_exports.number().nonnegative().optional(),
-  quota: external_exports.object({
-    used: external_exports.number().nonnegative(),
-    budget: external_exports.number().positive(),
-    resetsAt: external_exports.string().optional(),
-    unit: external_exports.string().default("requests")
-  }).optional(),
-  lastError: external_exports.string().optional(),
-  checkedAt: external_exports.string()
-});
-var ProviderDescriptor = external_exports.object({
-  provider: ProviderId,
-  displayName: external_exports.string(),
-  role: external_exports.enum(["audio-source", "metadata-only", "library", "tool"]),
-  docsUrl: external_exports.string().url().optional(),
-  authType: external_exports.enum(["none", "api-key", "oauth-pkce", "oauth-client-credentials", "device-credential", "local"]),
-  authScopes: external_exports.array(external_exports.string()).default([]),
-  attribution: external_exports.string().optional(),
-  rateStrategy: external_exports.string().optional(),
-  cachePolicy: external_exports.string().optional(),
-  groupCompatible: external_exports.boolean(),
-  discordCompatible: external_exports.boolean(),
-  reviewedAt: external_exports.string(),
-  limitations: external_exports.array(external_exports.string()).default([]),
-  capabilities: ProviderCapabilities,
-  enabled: external_exports.boolean(),
-  configured: external_exports.boolean()
-});
-
 // ../packages/contracts/src/locators.ts
 var MediaLocator = external_exports.discriminatedUnion("kind", [
   external_exports.object({ kind: external_exports.literal("browser-handle"), deviceId: Uuid, handleId: external_exports.string().min(1) }),
@@ -19016,352 +19811,6 @@ var MediaLocator = external_exports.discriminatedUnion("kind", [
   })
 ]);
 var LocatorAvailability = external_exports.enum(["available", "needs-permission", "offline", "missing", "requires_auth", "unknown"]);
-
-// ../packages/contracts/src/entities/user.ts
-var Avatar = external_exports.discriminatedUnion("kind", [
-  external_exports.object({ kind: external_exports.literal("builtin"), iconId: external_exports.string().regex(/^[a-z0-9-]{1,32}$/) }),
-  external_exports.object({
-    kind: external_exports.literal("image"),
-    blobId: external_exports.string().min(1).describe("Locally stored image blob id"),
-    mime: external_exports.enum(["image/png", "image/jpeg", "image/webp"]),
-    width: external_exports.number().int().positive().max(512),
-    height: external_exports.number().int().positive().max(512)
-  })
-]);
-var UserProfile = SyncedEntityBase.extend({
-  displayName: DisplayName,
-  avatar: Avatar.default({ kind: "builtin", iconId: "headphones" }),
-  /** Local-only preference: whether the profile may be shared with paired hubs (name + avatar only). */
-  shareWithHubs: external_exports.boolean().default(false)
-});
-var Device = SyncedEntityBase.extend({
-  kind: DeviceKind,
-  name: DisplayName,
-  platform: external_exports.string().max(80).optional().describe('e.g. "Chrome 130 on Windows", "Windows 11 x64"'),
-  publicKeyFingerprint: external_exports.string().min(8).max(128).describe("Fingerprint of the device public key"),
-  publicKey: external_exports.string().max(4096).optional().describe("Base64url public key (Ed25519)"),
-  appVersion: external_exports.string().max(40),
-  protocolVersion: external_exports.number().int().positive(),
-  scopes: external_exports.array(Scope).default([]),
-  lastSeenAt: IsoDateTime.nullable().default(null),
-  revokedAt: IsoDateTime.nullable().default(null),
-  hubUserId: Uuid.optional().describe("Hub-side user identity this device authenticates as")
-});
-var DeviceCredential = external_exports.object({
-  id: Uuid,
-  deviceId: Uuid,
-  hubId: Uuid,
-  secretHash: external_exports.string().min(16),
-  scopes: external_exports.array(Scope),
-  issuedAt: IsoDateTime,
-  expiresAt: IsoDateTime.nullable().default(null),
-  lastUsedAt: IsoDateTime.nullable().default(null),
-  revokedAt: IsoDateTime.nullable().default(null),
-  label: external_exports.string().max(80).optional()
-});
-var DeviceCredentialSecret = external_exports.object({
-  credentialId: Uuid,
-  deviceId: Uuid,
-  hubId: Uuid,
-  hubName: external_exports.string(),
-  hubFingerprint: external_exports.string(),
-  endpoint: external_exports.string().url().describe("HTTPS (or loopback HTTP) base URL of the hub"),
-  secret: external_exports.string().min(32),
-  scopes: external_exports.array(Scope),
-  issuedAt: IsoDateTime
-});
-var HubUser = SyncedEntityBase.extend({
-  displayName: DisplayName,
-  role: external_exports.enum(["admin", "member"]).default("member"),
-  avatar: Avatar.optional()
-});
-
-// ../packages/contracts/src/entities/library.ts
-var LibraryRootKind = external_exports.enum(["browser-handle", "opfs", "windows-directory", "hub-directory"]);
-var LibraryRootStatus = external_exports.enum(["connected", "needs-permission", "missing", "scanning", "error", "removed"]);
-var LibraryRoot = SyncedEntityBase.extend({
-  deviceId: Uuid,
-  kind: LibraryRootKind,
-  displayName: external_exports.string().min(1).max(200),
-  /** Opaque handle or directory id owned by the device; never an absolute path when shared. */
-  handleId: external_exports.string().min(1).max(200),
-  status: LibraryRootStatus.default("connected"),
-  lastScanAt: IsoDateTime.nullable().default(null),
-  lastScanError: external_exports.string().max(500).nullable().default(null),
-  trackCount: external_exports.number().int().nonnegative().default(0),
-  watch: external_exports.boolean().default(true),
-  scanCheckpoint: external_exports.string().max(2e3).nullable().default(null).describe("Resumable indexing checkpoint (opaque)")
-});
-var Artist = SyncedEntityBase.extend({
-  name: external_exports.string().min(1).max(300),
-  sortName: external_exports.string().min(1).max(300),
-  musicbrainzArtistId: external_exports.uuid().nullable().default(null),
-  followed: external_exports.boolean().default(false).describe("Local follow flag"),
-  genres: external_exports.array(external_exports.string().max(60)).default([])
-});
-var ReleaseType = external_exports.enum(["album", "single", "ep", "compilation", "live", "remix", "soundtrack", "other"]);
-var Album = SyncedEntityBase.extend({
-  title: external_exports.string().min(1).max(300),
-  albumArtistName: external_exports.string().min(1).max(300),
-  artistId: Uuid.nullable().default(null),
-  year: external_exports.number().int().min(1e3).max(3e3).nullable().default(null),
-  releaseType: ReleaseType.default("album"),
-  musicbrainzReleaseGroupId: external_exports.uuid().nullable().default(null),
-  musicbrainzReleaseId: external_exports.uuid().nullable().default(null),
-  artworkId: external_exports.string().max(200).nullable().default(null),
-  discCount: external_exports.number().int().positive().nullable().default(null)
-});
-var TrackIdentity = external_exports.object({
-  contentHash: Sha256Hex.nullable().default(null).describe("SHA-256 of the file bytes when known"),
-  quickHash: external_exports.string().max(80).nullable().default(null).describe("Fast size+head+tail hash while full hash pending"),
-  isrc: external_exports.string().regex(/^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/).nullable().default(null),
-  musicbrainzRecordingId: external_exports.uuid().nullable().default(null),
-  musicbrainzReleaseId: external_exports.uuid().nullable().default(null),
-  acoustidId: external_exports.string().max(80).nullable().default(null),
-  providerIds: external_exports.record(ProviderId, external_exports.array(external_exports.string().min(1).max(200))).default({}),
-  matchConfidence: external_exports.number().min(0).max(1).nullable().optional().describe("How sure the hub is that the enrichment belongs to this recording; absent or null = never matched")
-});
-var AudioFormat = external_exports.object({
-  container: external_exports.string().max(20).optional(),
-  codec: external_exports.string().max(40).optional(),
-  mime: external_exports.string().max(80).optional(),
-  sampleRateHz: external_exports.number().int().positive().optional(),
-  bitrateKbps: external_exports.number().nonnegative().optional(),
-  channels: external_exports.number().int().positive().optional(),
-  lossless: external_exports.boolean().optional(),
-  sizeBytes: external_exports.number().int().nonnegative().optional()
-});
-var Track = SyncedEntityBase.extend({
-  title: external_exports.string().min(1).max(300),
-  artistId: Uuid.nullable().default(null),
-  artistName: external_exports.string().min(1).max(300),
-  albumId: Uuid.nullable().default(null),
-  albumName: external_exports.string().max(300).nullable().default(null),
-  albumArtistName: external_exports.string().max(300).nullable().default(null),
-  discNumber: external_exports.number().int().positive().nullable().default(null),
-  trackNumber: external_exports.number().int().positive().nullable().default(null),
-  genre: external_exports.string().max(60).nullable().default(null),
-  genres: external_exports.array(external_exports.string().max(60)).default([]),
-  tags: external_exports.array(external_exports.string().max(60)).default([]),
-  year: external_exports.number().int().min(1e3).max(3e3).nullable().default(null),
-  /**
-   * The whole release (or upload) date when the file's tags give more than a year: `YYYY-MM-DD`, or
-   * `YYYY-MM`. Optional and without a default, so a track written before it existed is unchanged;
-   * `year` stays the field that sorting and statistics read.
-   */
-  releaseDate: CalendarDate.nullable().optional(),
-  durationMs: DurationMs.nullable().default(null),
-  bpm: external_exports.number().positive().max(400).nullable().default(null),
-  bpmSource: BpmSource.nullable().default(null),
-  featuredArtists: external_exports.array(external_exports.string().max(300)).default([]),
-  genreProfile: GenreProfile.default({}),
-  identity: TrackIdentity.prefault({}),
-  locators: external_exports.array(MediaLocator).default([]),
-  artworkId: external_exports.string().max(200).nullable().default(null),
-  format: AudioFormat.nullable().default(null),
-  rootId: Uuid.nullable().default(null),
-  unsupportedReason: external_exports.string().max(200).nullable().default(null).describe("Set when the browser cannot decode this format"),
-  liked: external_exports.boolean().default(false),
-  explicit: external_exports.boolean().nullable().default(null),
-  popularity: external_exports.number().min(0).max(1).nullable().default(null).describe("Normalized provider popularity when known")
-});
-var TrackRef = external_exports.object({
-  trackId: Uuid,
-  title: external_exports.string().min(1).max(300),
-  artistName: external_exports.string().min(1).max(300),
-  albumName: external_exports.string().max(300).nullable().default(null),
-  durationMs: DurationMs.nullable().default(null),
-  artworkId: external_exports.string().max(200).nullable().default(null),
-  identity: TrackIdentity.prefault({}),
-  locators: external_exports.array(MediaLocator).default([]),
-  provider: ProviderId.default("local"),
-  genre: external_exports.string().max(60).nullable().default(null),
-  /** Optional in the type: a snapshot written before enrichment simply has neither. */
-  genres: external_exports.array(external_exports.string().max(60)).optional(),
-  bpm: external_exports.number().positive().max(400).nullable().optional(),
-  year: external_exports.number().int().nullable().default(null)
-});
-var TrackAvailability = external_exports.object({
-  trackId: Uuid,
-  status: LocatorAvailability,
-  reason: external_exports.string().max(300).optional(),
-  checkedAt: IsoDateTime
-});
-var Artwork = external_exports.object({
-  id: external_exports.string().min(1).max(200),
-  mime: external_exports.enum(["image/png", "image/jpeg", "image/webp", "image/gif"]),
-  width: external_exports.number().int().positive(),
-  height: external_exports.number().int().positive(),
-  sizeBytes: external_exports.number().int().nonnegative(),
-  contentHash: Sha256Hex.optional()
-});
-
-// ../packages/contracts/src/entities/providers.ts
-var ProviderAccountStatus = external_exports.enum(["connected", "expired", "revoked", "error", "pending"]);
-var ProviderAccount = SyncedEntityBase.extend({
-  provider: ProviderId,
-  ownerUserId: Uuid.describe("Hub user or local profile that owns the connection"),
-  ownerDeviceId: Uuid.nullable().default(null),
-  externalUserId: external_exports.string().max(200).nullable().default(null),
-  displayName: external_exports.string().max(200).nullable().default(null),
-  scopes: external_exports.array(external_exports.string().max(120)).default([]),
-  status: ProviderAccountStatus.default("pending"),
-  expiresAt: IsoDateTime.nullable().default(null),
-  lastSyncAt: IsoDateTime.nullable().default(null),
-  lastError: external_exports.string().max(400).nullable().default(null),
-  importCursor: external_exports.string().max(2e3).nullable().default(null),
-  tokenLast4: external_exports.string().max(4).nullable().default(null)
-});
-var ProviderCapability = external_exports.object({
-  provider: ProviderId,
-  capabilities: ProviderCapabilities,
-  reviewedAt: IsoDateTime,
-  docsUrl: external_exports.string().url().optional(),
-  notes: external_exports.string().max(2e3).optional()
-});
-var ProviderAppConfigInput = external_exports.object({
-  provider: ProviderId,
-  enabled: external_exports.boolean().default(true),
-  clientId: external_exports.string().max(400).optional(),
-  clientSecret: external_exports.string().max(400).optional().describe("Write-only; never returned"),
-  apiKey: external_exports.string().max(400).optional().describe("Write-only; never returned"),
-  applicationId: external_exports.string().max(400).optional(),
-  redirectUri: external_exports.string().url().optional(),
-  contactEmail: external_exports.string().email().optional().describe("Used in descriptive user agents (MusicBrainz)"),
-  extra: external_exports.record(external_exports.string(), external_exports.string().max(400)).optional()
-});
-var ProviderAppConfigView = external_exports.object({
-  provider: ProviderId,
-  enabled: external_exports.boolean(),
-  configured: external_exports.boolean(),
-  clientId: external_exports.string().optional(),
-  clientSecretHint: external_exports.string().optional().describe('e.g. "\u2022\u2022\u2022\u20221a2b"'),
-  apiKeyHint: external_exports.string().optional(),
-  applicationId: external_exports.string().optional(),
-  redirectUri: external_exports.string().optional(),
-  contactEmail: external_exports.string().optional(),
-  updatedAt: IsoDateTime.optional(),
-  missing: external_exports.array(external_exports.string()).default([]).describe("Names of required fields not yet provided")
-});
-var UserPlatformSync = external_exports.object({
-  userId: Uuid,
-  provider: ProviderId,
-  lastSyncAt: IsoDateTime.nullable().default(null),
-  cursor: external_exports.string().max(2e3).nullable().default(null),
-  snapshot: external_exports.string().max(200).nullable().default(null).describe("e.g. Spotify playlist snapshot_id"),
-  etag: external_exports.string().max(200).nullable().default(null),
-  status: external_exports.enum(["idle", "running", "error", "paused"]).default("idle"),
-  lastError: external_exports.string().max(400).nullable().default(null)
-});
-
-// ../packages/contracts/src/entities/playlists.ts
-var PlaylistKind = external_exports.enum(["user", "imported", "smart"]);
-var Playlist = SyncedEntityBase.extend({
-  name: external_exports.string().min(1).max(120),
-  description: external_exports.string().max(1e3).nullable().default(null),
-  ownerDeviceId: Uuid.nullable().default(null),
-  ownerUserId: Uuid.nullable().default(null),
-  kind: PlaylistKind.default("user"),
-  /** Playlist-level default EQ preset id (precedence: playlist default). */
-  eqPresetId: Uuid.nullable().default(null),
-  importedFrom: external_exports.object({ provider: ProviderId, externalId: external_exports.string().max(200), importedAt: IsoDateTime }).nullable().default(null),
-  artworkId: external_exports.string().max(200).nullable().default(null),
-  /** Contextual taste profile id used by playlist discovery. */
-  tasteProfileId: Uuid.nullable().default(null),
-  mood: external_exports.string().max(40).nullable().default(null),
-  activity: external_exports.string().max(40).nullable().default(null)
-});
-var PlaylistItem = SyncedEntityBase.extend({
-  playlistId: Uuid,
-  /** Ordering key. Reordering rewrites positions; sync resolves per-item last-writer-wins. */
-  position: external_exports.number().int().nonnegative(),
-  track: TrackRef,
-  /** Per-track-per-playlist EQ override (highest precedence). */
-  eqOverridePresetId: Uuid.nullable().default(null),
-  addedByDeviceId: Uuid.nullable().default(null),
-  note: external_exports.string().max(300).nullable().default(null)
-});
-
-// ../packages/contracts/src/entities/queue.ts
-var RepeatMode = external_exports.enum(["off", "one", "all"]);
-var QueueContext = external_exports.object({
-  kind: external_exports.enum(["playlist", "album", "artist", "genre", "search", "recommendation", "manual", "group"]),
-  id: external_exports.string().max(200).nullable().default(null),
-  name: external_exports.string().max(300).nullable().default(null)
-});
-var QueueRequester = external_exports.object({
-  id: external_exports.string().min(1).max(200).describe("Device id, hub user id, or discord user id"),
-  kind: external_exports.enum(["device", "user", "discord", "admin", "system"]),
-  displayName: external_exports.string().max(120)
-});
-var QueueItem = external_exports.object({
-  id: Uuid,
-  track: TrackRef,
-  addedAt: IsoDateTime,
-  addedBy: QueueRequester.nullable().default(null),
-  requestId: external_exports.string().max(120).nullable().default(null).describe("Idempotency key of the command that added it"),
-  availability: external_exports.enum(["available", "unavailable", "unknown"]).default("unknown"),
-  unavailableReason: external_exports.string().max(300).nullable().default(null),
-  votesToSkip: external_exports.array(external_exports.string()).default([])
-});
-var Queue = external_exports.object({
-  id: Uuid,
-  mode: ListeningMode,
-  deviceId: Uuid.nullable().default(null),
-  groupId: Uuid.nullable().default(null),
-  items: external_exports.array(QueueItem).default([]),
-  currentIndex: external_exports.number().int().min(-1).default(-1),
-  revision: external_exports.number().int().nonnegative().default(0),
-  context: QueueContext.nullable().default(null),
-  repeat: RepeatMode.default("off"),
-  shuffle: external_exports.boolean().default(false),
-  shuffleSeed: external_exports.number().int().nullable().default(null),
-  fairQueue: external_exports.boolean().default(false),
-  positionMs: DurationMs.default(0),
-  updatedAt: IsoDateTime
-});
-var PlaybackStatus = external_exports.enum(["idle", "loading", "buffering", "ready", "playing", "paused", "seeking", "ended", "error"]);
-var PlaybackState = external_exports.object({
-  status: PlaybackStatus,
-  mode: ListeningMode,
-  queueItemId: Uuid.nullable().default(null),
-  trackId: Uuid.nullable().default(null),
-  positionMs: DurationMs.default(0),
-  durationMs: DurationMs.nullable().default(null),
-  volume: external_exports.number().min(0).max(1).default(1),
-  muted: external_exports.boolean().default(false),
-  repeat: RepeatMode.default("off"),
-  shuffle: external_exports.boolean().default(false),
-  playbackRate: external_exports.number().min(0.25).max(4).default(1),
-  error: external_exports.string().max(400).nullable().default(null),
-  updatedAt: IsoDateTime,
-  /** For group mode: the hub timeline the state refers to. */
-  startAt: IsoDateTime.nullable().default(null),
-  revision: external_exports.number().int().nonnegative().default(0)
-});
-var QueueCommand = external_exports.discriminatedUnion("type", [
-  external_exports.object({ type: external_exports.literal("append"), items: external_exports.array(TrackRef).min(1).max(500) }),
-  external_exports.object({ type: external_exports.literal("insert"), index: external_exports.number().int().nonnegative(), items: external_exports.array(TrackRef).min(1).max(500) }),
-  external_exports.object({ type: external_exports.literal("playNext"), items: external_exports.array(TrackRef).min(1).max(100) }),
-  external_exports.object({ type: external_exports.literal("remove"), itemId: Uuid }),
-  external_exports.object({ type: external_exports.literal("reorder"), itemId: Uuid, toIndex: external_exports.number().int().nonnegative() }),
-  external_exports.object({ type: external_exports.literal("skip"), reason: external_exports.string().max(120).optional() }),
-  external_exports.object({ type: external_exports.literal("voteSkip") }),
-  external_exports.object({ type: external_exports.literal("previous") }),
-  external_exports.object({ type: external_exports.literal("jump"), itemId: Uuid }),
-  external_exports.object({ type: external_exports.literal("shuffle"), seed: external_exports.number().int().optional() }),
-  external_exports.object({ type: external_exports.literal("setShuffle"), enabled: external_exports.boolean(), seed: external_exports.number().int().optional() }),
-  external_exports.object({ type: external_exports.literal("setRepeat"), repeat: RepeatMode }),
-  external_exports.object({ type: external_exports.literal("clear") }),
-  external_exports.object({ type: external_exports.literal("play") }),
-  external_exports.object({ type: external_exports.literal("pause") }),
-  external_exports.object({ type: external_exports.literal("resume") }),
-  external_exports.object({ type: external_exports.literal("seek"), positionMs: DurationMs }),
-  external_exports.object({ type: external_exports.literal("stop") }),
-  external_exports.object({ type: external_exports.literal("setFairQueue"), enabled: external_exports.boolean() }),
-  external_exports.object({ type: external_exports.literal("markUnavailable"), itemId: Uuid, reason: external_exports.string().max(300) }),
-  external_exports.object({ type: external_exports.literal("advance"), reason: external_exports.enum(["ended", "error", "unavailable"]) })
-]);
 
 // ../packages/contracts/src/entities/audio.ts
 var EQ_BAND_FREQUENCIES_HZ = [32, 64, 125, 250, 500, 1e3, 2e3, 4e3, 8e3, 16e3];
@@ -19416,198 +19865,6 @@ var ResolvedEq = external_exports.object({
   explanation: external_exports.string().describe('e.g. "Club EQ \u2014 overridden for this song in Road Trip"')
 });
 
-// ../packages/contracts/src/entities/events.ts
-var ListeningEventType = external_exports.enum([
-  "queued",
-  "started",
-  "meaningful",
-  "seeked",
-  "paused",
-  "resumed",
-  "skipped",
-  "completed",
-  "replayed",
-  "liked",
-  "unliked",
-  "playlist-added",
-  "playlist-removed",
-  "download-completed",
-  "recommendation-shown",
-  "recommendation-accepted",
-  "recommendation-dismissed",
-  "favorited",
-  "disliked",
-  "saved"
-]);
-var EventTrackSnapshot = external_exports.object({
-  title: external_exports.string().max(300),
-  artistName: external_exports.string().max(300),
-  artistId: Uuid.nullable().default(null),
-  albumName: external_exports.string().max(300).nullable().default(null),
-  albumId: Uuid.nullable().default(null),
-  genre: external_exports.string().max(60).nullable().default(null),
-  tags: external_exports.array(external_exports.string().max(60)).default([]),
-  year: external_exports.number().int().nullable().default(null),
-  durationMs: DurationMs.nullable().default(null),
-  provider: ProviderId.default("local"),
-  popularity: external_exports.number().min(0).max(1).nullable().default(null)
-});
-var ListeningEvent = external_exports.object({
-  id: Uuid,
-  schemaVersion: external_exports.number().int().positive().default(SCHEMA_VERSIONS.listeningEvent),
-  type: ListeningEventType,
-  occurredAt: IsoDateTime,
-  sessionId: Uuid,
-  deviceId: Uuid,
-  mode: ListeningMode.default("solo"),
-  groupId: Uuid.nullable().default(null),
-  trackId: Uuid.nullable().default(null),
-  track: EventTrackSnapshot.nullable().default(null),
-  positionMs: DurationMs.nullable().default(null),
-  secondsPlayed: external_exports.number().nonnegative().nullable().default(null),
-  completionPercent: external_exports.number().min(0).max(100).nullable().default(null),
-  reason: external_exports.string().max(120).nullable().default(null),
-  playlistId: Uuid.nullable().default(null),
-  presetId: Uuid.nullable().default(null),
-  recommendationId: Uuid.nullable().default(null),
-  contextKind: external_exports.enum(["playlist", "album", "artist", "genre", "search", "recommendation", "manual", "group"]).nullable().default(null),
-  contextId: external_exports.string().max(200).nullable().default(null),
-  /** Optional user-declared mood/activity for contextual profiles. */
-  mood: external_exports.string().max(40).nullable().default(null),
-  activity: external_exports.string().max(40).nullable().default(null)
-});
-var WeightedKey = external_exports.object({ key: external_exports.string().max(200), weight: external_exports.number().min(-1).max(1) });
-var AggregateTasteProfile = external_exports.object({
-  id: Uuid,
-  schemaVersion: external_exports.number().int().positive().default(1),
-  ownerId: Uuid.describe("Device id or hub user id"),
-  computedAt: IsoDateTime,
-  windowDays: external_exports.number().int().positive(),
-  sampleSize: external_exports.number().int().nonnegative().describe("Number of meaningful listens in the window"),
-  minSampleMet: external_exports.boolean(),
-  artists: external_exports.array(WeightedKey).max(200),
-  genres: external_exports.array(WeightedKey).max(100),
-  albums: external_exports.array(WeightedKey).max(200),
-  eras: external_exports.array(WeightedKey).max(20).describe('Decade buckets like "1990s"'),
-  discoveryRate: external_exports.number().min(0).max(1),
-  listeningPattern: external_exports.array(external_exports.number().min(0).max(1)).length(24).describe("Normalized hour-of-day histogram"),
-  sources: external_exports.array(WeightedKey).max(20)
-});
-var RecommendationReason = external_exports.object({
-  signal: external_exports.string().max(60),
-  weight: external_exports.number(),
-  text: external_exports.string().max(300)
-});
-var RecommendationFeedback = external_exports.enum(["like", "not-for-me", "less-from-artist", "already-know", "dismiss", "accepted"]);
-var RecommendationMode = external_exports.enum([
-  "for-you",
-  "playlist",
-  "genre",
-  "similar",
-  "deep",
-  "new-releases",
-  "recent"
-]);
-var Recommendation = external_exports.object({
-  id: Uuid,
-  mode: RecommendationMode,
-  contextId: external_exports.string().max(200).nullable().default(null),
-  canonicalTrackId: external_exports.string().min(1).max(200),
-  title: external_exports.string().max(300),
-  artistName: external_exports.string().max(300),
-  albumName: external_exports.string().max(300).nullable().default(null),
-  genre: external_exports.string().max(60).nullable().default(null),
-  year: external_exports.number().int().nullable().default(null),
-  score: external_exports.number(),
-  tier: external_exports.enum(["strong", "related", "emerging", "experimental"]),
-  candidateSource: external_exports.string().max(60),
-  reasons: external_exports.array(RecommendationReason).max(10),
-  availability: external_exports.array(
-    external_exports.object({
-      provider: ProviderId,
-      providerTrackId: external_exports.string().max(200),
-      url: external_exports.string().url().optional(),
-      playable: external_exports.boolean()
-    })
-  ),
-  createdAt: IsoDateTime,
-  feedback: RecommendationFeedback.nullable().default(null)
-});
-
-// ../packages/contracts/src/entities/group.ts
-var GroupRole = external_exports.enum(["owner", "admin", "member", "guest"]);
-var GroupSettings = external_exports.object({
-  maxQueuePerUser: external_exports.number().int().positive().max(500).default(25),
-  duplicatePolicy: external_exports.enum(["allow", "reject-in-queue", "reject-recent"]).default("reject-in-queue"),
-  cooldownSeconds: external_exports.number().int().nonnegative().max(3600).default(0),
-  fairQueue: external_exports.boolean().default(false),
-  voteSkipThreshold: external_exports.number().min(0).max(1).default(0.5).describe("Fraction of listeners required"),
-  maxTrackDurationMs: DurationMs.max(6 * 3600 * 1e3).default(20 * 60 * 1e3),
-  guestsMayRequest: external_exports.boolean().default(true),
-  driftHardSeekThresholdMs: external_exports.number().int().positive().default(400),
-  driftSoftCorrectMs: external_exports.number().int().positive().default(60)
-});
-var Group = SyncedEntityBase.extend({
-  hubId: Uuid,
-  name: external_exports.string().min(1).max(80),
-  ownerId: external_exports.string().min(1).max(200),
-  status: external_exports.enum(["active", "archived"]).default("active"),
-  settings: GroupSettings.prefault({}),
-  inviteCodeHash: external_exports.string().nullable().default(null)
-});
-var GroupMembership = SyncedEntityBase.extend({
-  groupId: Uuid,
-  memberId: external_exports.string().min(1).max(200),
-  memberKind: external_exports.enum(["device", "user", "discord", "admin"]),
-  role: GroupRole.default("member"),
-  displayName: external_exports.string().max(120),
-  joinedAt: IsoDateTime,
-  revokedAt: IsoDateTime.nullable().default(null),
-  shareAggregate: external_exports.boolean().default(false).describe("Opted into aggregate taste sharing with this group")
-});
-var GroupQueueRevision = external_exports.object({
-  groupId: Uuid,
-  revision: external_exports.number().int().positive(),
-  seq: external_exports.number().int().positive().describe("Global stream sequence for replay"),
-  command: QueueCommand,
-  actorId: external_exports.string().max(200),
-  idempotencyKey: external_exports.string().min(1).max(120),
-  occurredAt: IsoDateTime,
-  accepted: external_exports.boolean(),
-  rejectReason: external_exports.string().max(200).nullable().default(null)
-});
-var GroupHistoryOutcome = external_exports.enum(["completed", "skipped", "failed", "stopped", "unavailable", "playing"]);
-var GroupHistoryEntry = external_exports.object({
-  id: Uuid.describe("event_id; idempotent on import"),
-  schemaVersion: external_exports.number().int().positive().default(SCHEMA_VERSIONS.historyJson),
-  groupId: Uuid,
-  startedAt: IsoDateTime,
-  endedAt: IsoDateTime.nullable().default(null),
-  track: TrackRef,
-  provider: ProviderId,
-  providerTrackId: external_exports.string().max(200).nullable().default(null),
-  requesterId: external_exports.string().max(200),
-  requesterDisplayName: external_exports.string().max(120),
-  outcome: GroupHistoryOutcome,
-  skipReason: external_exports.string().max(120).nullable().default(null),
-  queueRevision: external_exports.number().int().nonnegative()
-});
-var SyncGrade = external_exports.enum(["exact", "near", "best_effort", "unsupported"]);
-var GroupPlaybackState = external_exports.object({
-  groupId: Uuid,
-  revision: external_exports.number().int().nonnegative(),
-  sourceRevision: external_exports.number().int().nonnegative().describe("Increments when the current media representation changes"),
-  status: external_exports.enum(["idle", "preparing", "playing", "paused", "ended"]),
-  currentItemId: Uuid.nullable(),
-  /** Absolute hub-timeline instant at which positionMs === 0 would be heard. */
-  startAt: IsoDateTime.nullable(),
-  positionMs: DurationMs.default(0),
-  pausedAt: IsoDateTime.nullable().default(null),
-  syncGrade: SyncGrade,
-  syncReason: external_exports.string().max(300).nullable().default(null),
-  updatedAt: IsoDateTime
-});
-
 // ../packages/contracts/src/entities/jobs.ts
 var JobState = external_exports.enum(["queued", "running", "paused", "retrying", "completed", "failed", "cancelled"]);
 var DownloadAuthorizationBasis = external_exports.enum([
@@ -19639,7 +19896,6 @@ var DownloadTags = external_exports.object({
   /** LRC or plain text from LRCLIB, when the hub's catalog setting embeds lyrics. */
   lyrics: external_exports.string().max(2e4).nullable().optional()
 });
-var DOWNLOAD_BATCH_CAP = 200;
 var DownloadBatchRef = external_exports.object({
   id: Uuid,
   title: external_exports.string().max(300).nullable().default(null),
@@ -19727,539 +19983,6 @@ var DiscoveryJob = external_exports.object({
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   error: external_exports.string().max(500).nullable().default(null)
-});
-
-// ../packages/contracts/src/entities/pairing.ts
-var PairingState = external_exports.enum(["pending", "claimed", "confirmed", "consumed", "expired", "revoked"]);
-var PairingSession = external_exports.object({
-  id: Uuid,
-  hubId: Uuid,
-  deviceKind: DeviceKind,
-  requestedScopes: external_exports.array(Scope),
-  codeHash: external_exports.string().min(16),
-  createdBy: external_exports.string().max(200),
-  createdAt: IsoDateTime,
-  expiresAt: IsoDateTime,
-  attempts: external_exports.number().int().nonnegative().default(0),
-  maxAttempts: external_exports.number().int().positive().default(5),
-  state: PairingState.default("pending"),
-  claimedDeviceName: external_exports.string().max(80).nullable().default(null),
-  claimedPublicKey: external_exports.string().max(4096).nullable().default(null),
-  claimedAppVersion: external_exports.string().max(40).nullable().default(null),
-  claimedProtocolVersion: external_exports.number().int().nullable().default(null),
-  verificationFingerprint: external_exports.string().max(64).nullable().default(null),
-  consumedAt: IsoDateTime.nullable().default(null),
-  resultingDeviceId: Uuid.nullable().default(null)
-});
-var PairingLinkPayload = external_exports.object({
-  v: external_exports.literal(1),
-  code: external_exports.string().min(8).max(20),
-  endpoint: external_exports.string().url(),
-  hubId: Uuid,
-  fp: external_exports.string().min(8).max(128).describe("Hub public-key fingerprint"),
-  exp: external_exports.number().int().describe("Unix seconds expiry")
-});
-
-// ../packages/contracts/src/entities/discord.ts
-var DISCORD_TEMPLATE_KEYS = [
-  "success",
-  "queued",
-  "nowPlaying",
-  "skipped",
-  "permissionDenied",
-  "noResults",
-  "unavailableSource",
-  "emptyQueue",
-  "joined",
-  "left",
-  "error",
-  "wrongChannel",
-  "paused",
-  "resumed",
-  "stopped",
-  "shuffled",
-  "cleared"
-];
-var DISCORD_LIMITS = {
-  content: 2e3,
-  embedTitle: 256,
-  embedDescription: 4096,
-  embedFieldName: 256,
-  embedFieldValue: 1024,
-  embedTotal: 6e3
-};
-var DiscordTemplate = external_exports.object({
-  content: external_exports.string().max(DISCORD_LIMITS.content).default(""),
-  embedTitle: external_exports.string().max(DISCORD_LIMITS.embedTitle).nullable().default(null),
-  embedDescription: external_exports.string().max(DISCORD_LIMITS.embedDescription).nullable().default(null),
-  color: external_exports.number().int().min(0).max(16777215).nullable().default(null),
-  ephemeral: external_exports.boolean().default(false)
-});
-var DiscordTemplates = external_exports.object({
-  schemaVersion: external_exports.number().int().positive().default(SCHEMA_VERSIONS.discordTemplates),
-  templates: external_exports.record(external_exports.enum(DISCORD_TEMPLATE_KEYS), DiscordTemplate),
-  allowedMentionRoleIds: external_exports.array(external_exports.string().regex(/^\d{5,25}$/)).default([]),
-  allowEveryone: external_exports.boolean().default(false)
-});
-var DiscordRequestPolicy = external_exports.object({
-  maxRequestsPerUser: external_exports.number().int().positive().max(100).default(10),
-  cooldownSeconds: external_exports.number().int().nonnegative().max(600).default(5),
-  maxTrackDurationMs: external_exports.number().int().positive().default(20 * 60 * 1e3),
-  maxPlaylistItems: external_exports.number().int().positive().max(200).default(50),
-  voteSkipThreshold: external_exports.number().min(0).max(1).default(0.5),
-  guestsMayRequest: external_exports.boolean().default(true)
-});
-var DiscordConfiguration = external_exports.object({
-  id: Uuid,
-  enabled: external_exports.boolean().default(false),
-  applicationId: external_exports.string().regex(/^\d{5,25}$/).nullable().default(null),
-  publicKey: external_exports.string().max(200).nullable().default(null),
-  tokenSource: external_exports.enum(["none", "env", "encrypted"]).default("none"),
-  tokenLast4: external_exports.string().max(4).nullable().default(null),
-  guildAllowlist: external_exports.array(external_exports.string().regex(/^\d{5,25}$/)).default([]),
-  defaultGroupId: Uuid.nullable().default(null),
-  designatedChannels: external_exports.record(external_exports.string(), external_exports.string()).default({}).describe("guildId -> text channel id"),
-  voiceChannelOverrides: external_exports.record(external_exports.string(), external_exports.string()).default({}).describe("guildId -> voice channel id"),
-  djRoleIds: external_exports.array(external_exports.string()).default([]),
-  adminRoleIds: external_exports.array(external_exports.string()).default([]),
-  requestPolicy: DiscordRequestPolicy.prefault({}),
-  autoPostNowPlaying: external_exports.boolean().default(true),
-  updateInsteadOfSpam: external_exports.boolean().default(true),
-  prefixEnabled: external_exports.boolean().default(true),
-  prefix: external_exports.string().min(1).max(3).default("!"),
-  idleDisconnectSeconds: external_exports.number().int().nonnegative().max(86400).default(300),
-  updatedAt: IsoDateTime
-});
-var DiscordStatus = external_exports.object({
-  enabled: external_exports.boolean(),
-  configured: external_exports.boolean(),
-  gateway: external_exports.enum(["disconnected", "connecting", "connected", "reconnecting", "error", "stopped"]),
-  voice: external_exports.enum(["idle", "connecting", "connected", "playing", "paused", "error"]),
-  commandsRegistered: external_exports.boolean(),
-  commandsRegisteredAt: IsoDateTime.nullable(),
-  messageContentIntent: external_exports.enum(["unknown", "enabled", "disabled"]),
-  latencyMs: external_exports.number().nonnegative().nullable(),
-  reconnects: external_exports.number().int().nonnegative(),
-  errors: external_exports.number().int().nonnegative(),
-  uptimeSeconds: external_exports.number().nonnegative(),
-  currentGuildId: external_exports.string().nullable(),
-  currentVoiceChannelId: external_exports.string().nullable(),
-  currentTrackTitle: external_exports.string().nullable(),
-  lastError: external_exports.string().nullable(),
-  warnings: external_exports.array(external_exports.string())
-});
-
-// ../packages/contracts/src/entities/audit.ts
-var AuditActor = external_exports.object({
-  kind: external_exports.enum(["admin", "device", "discord", "system", "anonymous"]),
-  id: external_exports.string().max(200),
-  displayName: external_exports.string().max(120).optional()
-});
-var AuditEvent = external_exports.object({
-  id: Uuid,
-  occurredAt: IsoDateTime,
-  actor: AuditActor,
-  action: external_exports.string().min(1).max(80).describe("dot.separated action name, e.g. auth.login"),
-  target: external_exports.object({ kind: external_exports.string().max(40), id: external_exports.string().max(200) }).nullable().default(null),
-  outcome: external_exports.enum(["success", "denied", "failure"]),
-  ipDisplay: external_exports.string().max(80).nullable().default(null).describe("Truncated or keyed-hash form by default"),
-  correlationId: external_exports.string().max(80).nullable().default(null),
-  details: external_exports.record(external_exports.string(), external_exports.union([external_exports.string(), external_exports.number(), external_exports.boolean(), external_exports.null()])).default({})
-});
-
-// ../packages/contracts/src/entities/canonical.ts
-var CanonicalTrack = external_exports.object({
-  id: Uuid,
-  musicbrainzRecordingId: external_exports.uuid().nullable().default(null),
-  isrc: external_exports.string().nullable().default(null),
-  title: external_exports.string().max(300),
-  normalizedTitle: external_exports.string().max(300),
-  artistId: Uuid.nullable().default(null),
-  artistName: external_exports.string().max(300),
-  normalizedArtist: external_exports.string().max(300),
-  albumId: Uuid.nullable().default(null),
-  albumName: external_exports.string().max(300).nullable().default(null),
-  releaseYear: external_exports.number().int().nullable().default(null),
-  durationMs: external_exports.number().int().nonnegative().nullable().default(null),
-  genres: external_exports.array(external_exports.string().max(60)).default([]),
-  tags: external_exports.array(external_exports.string().max(60)).default([]),
-  popularity: external_exports.number().min(0).max(1).nullable().default(null),
-  featuredArtists: external_exports.array(external_exports.string().max(300)).default([]),
-  genreProfile: GenreProfile.default({}),
-  bpm: external_exports.number().positive().max(400).nullable().default(null),
-  bpmSource: BpmSource.nullable().default(null),
-  artworkUrl: external_exports.string().url().nullable().default(null),
-  matchConfidence: external_exports.number().min(0).max(1).nullable().default(null),
-  enrichedAt: IsoDateTime.nullable().default(null),
-  createdAt: IsoDateTime,
-  updatedAt: IsoDateTime
-});
-var CANONICAL_ENRICHMENT_DEFAULTS = Object.freeze({ featuredArtists: [], genreProfile: {}, bpm: null, bpmSource: null, artworkUrl: null, matchConfidence: null, enrichedAt: null });
-var CanonicalArtist = external_exports.object({
-  id: Uuid,
-  musicbrainzArtistId: external_exports.uuid().nullable().default(null),
-  name: external_exports.string().max(300),
-  normalizedName: external_exports.string().max(300),
-  genres: external_exports.array(external_exports.string().max(60)).default([]),
-  tags: external_exports.array(external_exports.string().max(60)).default([]),
-  popularity: external_exports.number().min(0).max(1).nullable().default(null),
-  createdAt: IsoDateTime,
-  updatedAt: IsoDateTime
-});
-var TrackPlatform = external_exports.object({
-  trackId: Uuid,
-  provider: ProviderId,
-  providerTrackId: external_exports.string().max(200),
-  url: external_exports.string().url().nullable().default(null),
-  availability: external_exports.enum(["available", "requires_auth", "restricted", "unavailable", "unknown"]).default("unknown"),
-  lastVerifiedAt: IsoDateTime.nullable().default(null)
-});
-var ArtistRelation = external_exports.object({
-  artistId: Uuid,
-  relatedArtistId: Uuid,
-  weight: external_exports.number().min(0).max(1),
-  source: ProviderId,
-  updatedAt: IsoDateTime
-});
-var DiscoveryCacheEntry = external_exports.object({
-  key: external_exports.string().max(400),
-  provider: ProviderId,
-  query: external_exports.string().max(400),
-  results: external_exports.array(external_exports.unknown()),
-  createdAt: IsoDateTime,
-  expiresAt: IsoDateTime,
-  hits: external_exports.number().int().nonnegative().default(0)
-});
-
-// ../packages/contracts/src/entities/shares.ts
-var ShareKind = external_exports.enum(["track", "album", "playlist", "library"]);
-var ShareLink = external_exports.object({
-  id: Uuid,
-  kind: ShareKind,
-  targetId: external_exports.string().min(1).max(200).describe("Track/album/playlist id, or the owner device id for a library share"),
-  title: external_exports.string().max(300),
-  ownerId: external_exports.string().max(200).describe("Device id or admin"),
-  tokenHash: external_exports.string().min(16),
-  tokenHint: external_exports.string().max(8).describe("Last characters shown in lists"),
-  allowStream: external_exports.boolean().default(true),
-  allowDownload: external_exports.boolean().default(false),
-  expiresAt: IsoDateTime.nullable().default(null),
-  maxAccesses: external_exports.number().int().positive().nullable().default(null),
-  accessCount: external_exports.number().int().nonnegative().default(0),
-  playCount: external_exports.number().int().nonnegative().default(0),
-  createdAt: IsoDateTime,
-  revokedAt: IsoDateTime.nullable().default(null)
-});
-var ShareLinkView = ShareLink.omit({ tokenHash: true }).extend({
-  url: external_exports.string().url().nullable().describe("Absolute URL when the hub has a reachable endpoint; null otherwise"),
-  reachable: external_exports.boolean().describe("False when the hub has no public endpoint or LAN bind, so the link only works locally"),
-  warning: external_exports.string().nullable()
-});
-var SharedItem = external_exports.object({
-  trackId: Uuid,
-  title: external_exports.string(),
-  artistName: external_exports.string(),
-  albumName: external_exports.string().nullable(),
-  durationMs: external_exports.number().int().nullable(),
-  artworkUrl: external_exports.string().nullable(),
-  /** Whether the hub can stream this item to anonymous visitors (hub-hosted/blob content only). */
-  streamable: external_exports.boolean(),
-  downloadable: external_exports.boolean(),
-  /** For provider references: where to open it instead. */
-  openAtSourceUrl: external_exports.string().url().nullable(),
-  availabilityNote: external_exports.string().nullable()
-});
-var SharePayload = external_exports.object({
-  kind: ShareKind,
-  title: external_exports.string(),
-  description: external_exports.string().nullable(),
-  ownerDisplayName: external_exports.string(),
-  artworkUrl: external_exports.string().nullable(),
-  items: external_exports.array(SharedItem),
-  totalItems: external_exports.number().int().nonnegative(),
-  expiresAt: IsoDateTime.nullable(),
-  allowStream: external_exports.boolean(),
-  allowDownload: external_exports.boolean(),
-  hubName: external_exports.string()
-});
-
-// ../packages/contracts/src/entities/radio.ts
-var StationNowPlaying = external_exports.object({
-  raw: external_exports.string().max(500).nullable(),
-  artist: external_exports.string().max(300).nullable(),
-  title: external_exports.string().max(300).nullable(),
-  station: external_exports.string().max(200).nullable(),
-  reason: external_exports.string().max(200).nullable()
-});
-var GroupRequestResult = external_exports.object({
-  queued: external_exports.boolean(),
-  title: external_exports.string().nullable(),
-  artistName: external_exports.string().nullable(),
-  position: external_exports.number().int().positive().nullable(),
-  reason: external_exports.string().nullable()
-});
-
-// ../packages/contracts/src/realtime/envelope.ts
-var Envelope = external_exports.object({
-  eventId: Uuid,
-  type: external_exports.string().min(1).max(60),
-  occurredAt: IsoDateTime,
-  schemaVersion: external_exports.number().int().positive().default(WS_PROTOCOL_VERSION),
-  actorId: external_exports.string().min(1).max(200),
-  payload: external_exports.unknown(),
-  /** Server-assigned monotonically increasing sequence number per connection stream (server→client only). */
-  seq: external_exports.number().int().positive().optional()
-});
-var HelloPayload = external_exports.object({
-  protocolVersion: external_exports.number().int(),
-  minSupportedProtocolVersion: external_exports.number().int(),
-  serverTime: IsoDateTime,
-  heartbeatIntervalMs: external_exports.number().int().positive(),
-  replayWindow: external_exports.number().int().nonnegative().describe("How many events the server can replay"),
-  hubId: Uuid,
-  deviceId: Uuid
-});
-var GroupSnapshotPayload = external_exports.object({
-  groupId: Uuid,
-  queue: Queue,
-  playback: GroupPlaybackState,
-  members: external_exports.array(external_exports.object({ memberId: external_exports.string(), displayName: external_exports.string(), role: external_exports.string(), online: external_exports.boolean() })),
-  lastSeq: external_exports.number().int().nonnegative()
-});
-var GroupQueueUpdatedPayload = external_exports.object({
-  groupId: Uuid,
-  revision: external_exports.number().int().nonnegative(),
-  command: QueueCommand,
-  idempotencyKey: external_exports.string(),
-  queue: Queue,
-  actorDisplayName: external_exports.string().optional()
-});
-var GroupPlaybackPayload = GroupPlaybackState;
-var GroupCommandRejectedPayload = external_exports.object({
-  groupId: Uuid,
-  idempotencyKey: external_exports.string(),
-  baseRevision: external_exports.number().int().nonnegative(),
-  currentRevision: external_exports.number().int().nonnegative(),
-  reason: external_exports.string(),
-  code: external_exports.enum(["stale-revision", "forbidden", "invalid", "limit", "duplicate", "cooldown", "unavailable"])
-});
-var PresencePayload = external_exports.object({
-  groupId: Uuid,
-  memberId: external_exports.string(),
-  displayName: external_exports.string(),
-  online: external_exports.boolean(),
-  latencyMs: external_exports.number().nullable().optional()
-});
-var PongPayload = external_exports.object({
-  clientTime: external_exports.number().describe("Echoed client monotonic ms"),
-  serverReceive: external_exports.number().describe("Server unix ms on receipt"),
-  serverSend: external_exports.number().describe("Server unix ms on send")
-});
-var ErrorPayload = external_exports.object({ code: external_exports.string(), message: external_exports.string(), fatal: external_exports.boolean().default(false) });
-var UpgradeRequiredPayload = external_exports.object({
-  clientProtocolVersion: external_exports.number().int(),
-  serverProtocolVersion: external_exports.number().int(),
-  minSupportedProtocolVersion: external_exports.number().int(),
-  message: external_exports.string()
-});
-var JobProgressPayload = external_exports.object({
-  jobId: Uuid,
-  kind: external_exports.enum(["download", "transfer", "sync", "discovery"]),
-  state: external_exports.string(),
-  percent: external_exports.number().min(0).max(100).nullable(),
-  message: external_exports.string().optional()
-});
-var HistoryAppendedPayload = external_exports.object({ groupId: Uuid, entry: GroupHistoryEntry });
-var ResyncRequiredPayload = external_exports.object({ groupId: Uuid.optional(), reason: external_exports.string() });
-var ServerEventPayloads = {
-  hello: HelloPayload,
-  "group.snapshot": GroupSnapshotPayload,
-  "group.queue.updated": GroupQueueUpdatedPayload,
-  "group.playback": GroupPlaybackPayload,
-  "group.command.rejected": GroupCommandRejectedPayload,
-  "group.history.appended": HistoryAppendedPayload,
-  presence: PresencePayload,
-  pong: PongPayload,
-  error: ErrorPayload,
-  "upgrade-required": UpgradeRequiredPayload,
-  "job.progress": JobProgressPayload,
-  "discord.status": DiscordStatus,
-  "resync.required": ResyncRequiredPayload,
-  "device.revoked": external_exports.object({ deviceId: Uuid, reason: external_exports.string() })
-};
-var PingPayload = external_exports.object({ clientTime: external_exports.number() });
-var AckPayload = external_exports.object({ lastSeq: external_exports.number().int().nonnegative() });
-var ResyncPayload = external_exports.object({ groupId: Uuid, fromSeq: external_exports.number().int().nonnegative() });
-var SubscribePayload = external_exports.object({ groupId: Uuid });
-var UnsubscribePayload = external_exports.object({ groupId: Uuid });
-var GroupCommandPayload = external_exports.object({
-  groupId: Uuid,
-  idempotencyKey: external_exports.string().min(1).max(120),
-  baseRevision: external_exports.number().int().nonnegative(),
-  command: QueueCommand
-});
-var DriftReportPayload = external_exports.object({
-  groupId: Uuid,
-  driftMs: external_exports.number(),
-  positionMs: external_exports.number().int().nonnegative(),
-  dspLatencyMs: external_exports.number().nonnegative().default(0),
-  revision: external_exports.number().int().nonnegative()
-});
-var AvailabilityReportPayload = external_exports.object({
-  groupId: Uuid,
-  itemId: Uuid,
-  available: external_exports.boolean(),
-  reason: external_exports.string().max(300).optional()
-});
-
-// ../packages/contracts/src/formats/playlist-json.ts
-var PLAYLIST_JSON_FORMAT = "now-playing-playlist";
-var PlaylistJsonItem = external_exports.object({
-  id: Uuid,
-  position: external_exports.number().int().nonnegative(),
-  track: TrackRef,
-  eqOverridePresetId: Uuid.nullable().default(null),
-  note: external_exports.string().max(300).nullable().default(null)
-});
-var PlaylistJson = external_exports.object({
-  format: external_exports.literal(PLAYLIST_JSON_FORMAT),
-  schemaVersion: external_exports.literal(SCHEMA_VERSIONS.playlistJson),
-  exportedAt: IsoDateTime,
-  exportedBy: external_exports.string().max(120).optional(),
-  playlist: Playlist.pick({ id: true, name: true, description: true, eqPresetId: true, kind: true, mood: true, activity: true }),
-  items: external_exports.array(PlaylistJsonItem).max(1e4),
-  /** Presets referenced by the playlist or its items, embedded so the import is self-contained. */
-  presets: external_exports.array(EqPreset).max(100).default([])
-});
-
-// ../packages/contracts/src/formats/eq-preset-json.ts
-var EQ_PRESET_JSON_FORMAT = "now-playing-eq-preset";
-var EqPresetJson = external_exports.object({
-  format: external_exports.literal(EQ_PRESET_JSON_FORMAT),
-  schemaVersion: external_exports.literal(SCHEMA_VERSIONS.eqPresetJson),
-  exportedAt: IsoDateTime,
-  presets: external_exports.array(EqPreset).min(1).max(200)
-});
-
-// ../packages/contracts/src/formats/history-csv.ts
-var HistoryCsvRow = external_exports.object({
-  schema_version: external_exports.coerce.number().int().positive(),
-  event_id: external_exports.uuid(),
-  group_id: external_exports.uuid(),
-  started_at_utc: external_exports.iso.datetime({ offset: true }),
-  ended_at_utc: external_exports.union([external_exports.iso.datetime({ offset: true }), external_exports.literal("")]),
-  track_id: external_exports.uuid(),
-  provider: external_exports.string().min(1).max(32),
-  provider_track_id: external_exports.string().max(200),
-  title: external_exports.string().min(1).max(300),
-  artist: external_exports.string().min(1).max(300),
-  album: external_exports.string().max(300),
-  duration_ms: external_exports.union([external_exports.coerce.number().int().nonnegative(), external_exports.literal("")]),
-  requester_id: external_exports.string().min(1).max(200),
-  requester_display_name: external_exports.string().max(120),
-  outcome: external_exports.enum(["completed", "skipped", "failed", "stopped", "unavailable", "playing"]),
-  skip_reason: external_exports.string().max(120),
-  queue_revision: external_exports.coerce.number().int().nonnegative()
-});
-var HISTORY_CSV_SCHEMA_VERSION = SCHEMA_VERSIONS.historyCsv;
-var HistoryImportReport = external_exports.object({
-  dryRun: external_exports.boolean(),
-  totalRows: external_exports.number().int().nonnegative(),
-  accepted: external_exports.number().int().nonnegative(),
-  skipped: external_exports.number().int().nonnegative().describe("Duplicates by event_id"),
-  errors: external_exports.array(external_exports.object({ row: external_exports.number().int().positive(), message: external_exports.string() })).max(500),
-  sanitizedCells: external_exports.number().int().nonnegative().describe("Cells whose spreadsheet-formula prefix was neutralised")
-});
-
-// ../packages/contracts/src/formats/release-metadata.ts
-var ReleaseArtifact = external_exports.object({
-  kind: external_exports.enum(["installer", "portable", "checksums"]),
-  arch: external_exports.enum(["x64", "arm64"]),
-  filename: external_exports.string().min(1).max(200),
-  url: external_exports.string().url(),
-  sizeBytes: external_exports.number().int().positive(),
-  sha256: Sha256Hex
-});
-var ReleaseMetadata = external_exports.object({
-  schemaVersion: external_exports.literal(SCHEMA_VERSIONS.releaseMetadata),
-  product: external_exports.literal("windows-companion"),
-  version: external_exports.string().regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/),
-  releasedAt: IsoDateTime,
-  channel: external_exports.enum(["stable", "beta", "dev"]).default("stable"),
-  signed: external_exports.boolean().describe("True only when the artifacts were code-signed in CI"),
-  minimumWindows: external_exports.string().default("Windows 10 1809+"),
-  notesUrl: external_exports.string().url().optional(),
-  artifacts: external_exports.array(ReleaseArtifact).min(1)
-});
-
-// ../packages/contracts/src/formats/sync-manifest.ts
-var SyncCollection = external_exports.enum([
-  "tracks",
-  "artists",
-  "albums",
-  "playlists",
-  "playlistItems",
-  "eqPresets",
-  "eqBindings",
-  "listeningEvents",
-  "aggregateProfiles",
-  "transferJobs",
-  "availability"
-]);
-var SyncCollectionSummary = external_exports.object({
-  collection: SyncCollection,
-  count: external_exports.number().int().nonnegative(),
-  maxUpdatedAt: IsoDateTime.nullable(),
-  /** Digest of (id, updatedAt, deleted) tuples for quick equality checks. */
-  digest: Sha256Hex
-});
-var SyncManifest = external_exports.object({
-  schemaVersion: external_exports.literal(SCHEMA_VERSIONS.syncManifest),
-  deviceId: Uuid,
-  generatedAt: IsoDateTime,
-  protocolVersion: external_exports.number().int().positive(),
-  collections: external_exports.array(SyncCollectionSummary)
-});
-var SyncChange = external_exports.object({
-  collection: SyncCollection,
-  id: Uuid,
-  updatedAt: IsoDateTime,
-  deleted: external_exports.boolean().default(false),
-  body: external_exports.record(external_exports.string(), external_exports.unknown()).nullable().default(null),
-  /** Idempotency: the same changeId applied twice is a no-op. */
-  changeId: Uuid
-});
-var SyncDeltaRequest = external_exports.object({
-  deviceId: Uuid,
-  /** Partial: a device that syncs only some collections sends cursors only for those. */
-  since: external_exports.partialRecord(SyncCollection, IsoDateTime.nullable()).describe("Per-collection cursor of the last change applied from the peer"),
-  changes: external_exports.array(SyncChange).max(2e3).describe("Local changes to push"),
-  enabledCollections: external_exports.array(SyncCollection)
-});
-var SyncConflict = external_exports.object({
-  collection: SyncCollection,
-  id: Uuid,
-  resolution: external_exports.enum(["kept-local", "kept-remote", "kept-both", "tombstone-wins"]),
-  reason: external_exports.string().max(200)
-});
-var SyncDeltaResponse = external_exports.object({
-  applied: external_exports.number().int().nonnegative(),
-  duplicates: external_exports.number().int().nonnegative(),
-  conflicts: external_exports.array(SyncConflict).max(2e3),
-  changes: external_exports.array(SyncChange).max(2e3).describe("Remote changes for the requester to apply"),
-  cursors: external_exports.partialRecord(SyncCollection, IsoDateTime.nullable()),
-  more: external_exports.boolean()
-});
-var SyncStatus = external_exports.object({
-  deviceId: Uuid,
-  paused: external_exports.boolean(),
-  enabledCollections: external_exports.array(SyncCollection),
-  lastSuccessAt: IsoDateTime.nullable(),
-  lastError: external_exports.string().nullable(),
-  pendingLocal: external_exports.number().int().nonnegative(),
-  pendingRemote: external_exports.number().int().nonnegative(),
-  progress: external_exports.number().min(0).max(100).nullable(),
-  conflicts: external_exports.number().int().nonnegative()
 });
 
 // ../packages/contracts/src/api/local-helper.ts
@@ -20453,38 +20176,6 @@ var HELPER_DEFAULT_HOSTS = [
   "audio-ssl.itunes.apple.com",
   "*.dzcdn.net"
 ];
-
-// ../packages/contracts/src/api/live-tv.ts
-var HUB_LIVE_TV_MAX_CHANNELS = 5e4;
-var HUB_LIVE_TV_MAX_GUIDE = 5e4;
-var HUB_LIVE_TV_MAX_BYTES = 32 * 1024 * 1024;
-function isPlainWebUrl(value) {
-  try {
-    const url2 = new URL(value);
-    return (url2.protocol === "http:" || url2.protocol === "https:") && !url2.username && !url2.password;
-  } catch {
-    return false;
-  }
-}
-var WebUrl = external_exports.string().min(1).max(2048).refine(isPlainWebUrl, { message: "Use an http or https address with no user name or password in it" });
-var HubLiveTvChannel = HelperTvChannel.extend({ url: WebUrl, logo: WebUrl.nullable() });
-var HubLiveTvUpload = external_exports.object({
-  channels: external_exports.array(HubLiveTvChannel).max(HUB_LIVE_TV_MAX_CHANNELS),
-  guide: external_exports.array(HelperTvGuideEntry).max(HUB_LIVE_TV_MAX_GUIDE)
-});
-var HubLiveTvSource = external_exports.object({ deviceId: Uuid, name: external_exports.string().max(200) });
-var HubLiveTv = external_exports.object({
-  channels: external_exports.array(HubLiveTvChannel),
-  guide: external_exports.array(HelperTvGuideEntry),
-  updatedAt: IsoDateTime.nullable(),
-  sourceDevice: HubLiveTvSource.nullable()
-});
-var HubLiveTvSummary = external_exports.object({
-  channelCount: external_exports.number().int().nonnegative(),
-  guideCount: external_exports.number().int().nonnegative(),
-  updatedAt: IsoDateTime.nullable(),
-  sourceDevice: HubLiveTvSource.nullable()
-});
 
 // ../packages/contracts/src/api/catalog.ts
 var CatalogPlatform = external_exports.enum(["apple-music", "deezer", "musicbrainz", "youtube", "youtube-music", "soundcloud", "spotify", "bandcamp", "tidal", "qobuz", "amazon-music"]);
@@ -20803,650 +20494,6 @@ var HELPER_CATALOG_ROUTES = {
   enrich: "/helper/v1/catalog/enrich"
 };
 var NDJSON_CONTENT_TYPE = "application/x-ndjson";
-
-// ../packages/contracts/src/api/playlist-folder.ts
-var PLAYLIST_FOLDER_ENTRY_CAP = 1e4;
-var PLAYLIST_FOLDER_PAGE_MAX = 200;
-var PLAYLIST_NAME_MAX = 120;
-var PLAYLIST_ADD_MAX = 500;
-var FolderPlaylistId = external_exports.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
-var FolderPlaylistEntryId = external_exports.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
-var PlaylistName = external_exports.string().trim().min(1, "A playlist needs a name.").max(PLAYLIST_NAME_MAX).refine((s) => !/[\u0000-\u001f\u007f]/.test(s), "A name cannot hold control characters.");
-var FolderPlaylistLocationKind = external_exports.enum(["library", "url", "missing"]);
-var FolderPlaylistEntry = external_exports.object({
-  id: FolderPlaylistEntryId,
-  title: external_exports.string().max(300),
-  /** The credited artist line. */
-  artist: external_exports.string().max(300),
-  artists: external_exports.array(external_exports.string().max(300)).max(20).default([]),
-  album: external_exports.string().max(300).nullable().default(null),
-  durationSec: external_exports.number().int().nonnegative().nullable().default(null),
-  /** What the M3U holds for it: a relative path or a URL. Never an absolute path. */
-  location: external_exports.string().max(4096).nullable(),
-  locationKind: FolderPlaylistLocationKind,
-  /** The library's id for the file, when the location is one: what a player streams. */
-  trackId: external_exports.string().max(80).nullable().default(null),
-  /** The catalog's `platform:id` for the song, when it came from search. */
-  catalogId: external_exports.string().max(260).nullable().default(null),
-  isrc: external_exports.string().max(20).nullable().default(null),
-  artworkUrl: external_exports.string().max(2048).nullable().default(null),
-  platforms: external_exports.array(CatalogPlatform).max(11).default([]),
-  sources: external_exports.array(CatalogSource).max(20).default([]),
-  addedAt: IsoDateTime.nullable().default(null),
-  /** Who added it: `admin`, a device id, or `companion`. Null in a hand-made list. */
-  addedBy: external_exports.string().max(80).nullable().default(null)
-});
-var FolderPlaylistSummary = external_exports.object({
-  id: FolderPlaylistId,
-  name: external_exports.string().max(PLAYLIST_NAME_MAX * 2),
-  /** The M3U's file name inside the folder (never a path). */
-  fileName: external_exports.string().max(260),
-  description: external_exports.string().max(2e3).nullable().default(null),
-  createdAt: IsoDateTime.nullable().default(null),
-  updatedAt: IsoDateTime,
-  entryCount: external_exports.number().int().nonnegative(),
-  durationSec: external_exports.number().int().nonnegative(),
-  /** The first four songs' artwork, in order: the 2×2 mosaic. */
-  covers: external_exports.array(external_exports.string().max(2048)).max(4).default([]),
-  origin: external_exports.enum(["airwave", "hand-made"]),
-  /** A hand-made list: Airwave shows it and leaves it alone until it is changed here. */
-  readOnly: external_exports.boolean(),
-  /** Who made it (`admin`, a device id, `companion`); null for a hand-made list. */
-  createdBy: external_exports.string().max(80).nullable().default(null),
-  /** Asked with a song (`catalogId`/`isrc`): whether that song is in it already. Null when not asked. */
-  hasTrack: external_exports.boolean().nullable().default(null)
-});
-var PlaylistFolderInfo = external_exports.object({
-  /** How the folder is shown: on the hub, inside the data volume (`/data/playlists`); on the companion, the folder itself. */
-  path: external_exports.string().max(4096),
-  /** On the hub, the folder relative to the data volume (`playlists`); null on the companion. */
-  relativePath: external_exports.string().max(500).nullable().default(null),
-  isDefault: external_exports.boolean(),
-  /** False when the folder cannot be read or written; `reason` says why. */
-  available: external_exports.boolean(),
-  reason: external_exports.string().max(600).nullable().default(null),
-  playlistCount: external_exports.number().int().nonnegative(),
-  /** More playlist files than `PLAYLIST_FOLDER_PLAYLIST_CAP`: the rest are not read. */
-  capped: external_exports.boolean().default(false)
-});
-var FolderPlaylistList = external_exports.object({ folder: PlaylistFolderInfo, items: external_exports.array(FolderPlaylistSummary) });
-var FolderPlaylistPage = external_exports.object({
-  playlist: FolderPlaylistSummary,
-  items: external_exports.array(FolderPlaylistEntry),
-  offset: external_exports.number().int().nonnegative(),
-  total: external_exports.number().int().nonnegative(),
-  hasMore: external_exports.boolean()
-});
-var FolderPlaylistListQuery = external_exports.object({
-  catalogId: external_exports.string().max(260).optional(),
-  isrc: external_exports.string().max(20).optional()
-});
-var FolderPlaylistPageQuery = external_exports.object({
-  offset: external_exports.coerce.number().int().min(0).max(PLAYLIST_FOLDER_ENTRY_CAP).default(0),
-  limit: external_exports.coerce.number().int().min(1).max(PLAYLIST_FOLDER_PAGE_MAX).default(100)
-});
-var FolderPlaylistCreate = external_exports.object({
-  name: PlaylistName,
-  description: external_exports.string().max(2e3).nullable().optional(),
-  /** Songs to start it with (from search). */
-  tracks: external_exports.array(CatalogTrack).max(PLAYLIST_ADD_MAX).default([])
-});
-var FolderPlaylistUpdate = external_exports.object({ name: PlaylistName.optional(), description: external_exports.string().max(2e3).nullable().optional() }).refine((v) => v.name !== void 0 || v.description !== void 0, "Nothing to change.");
-var FolderPlaylistAdd = external_exports.object({
-  tracks: external_exports.array(CatalogTrack).min(1).max(PLAYLIST_ADD_MAX),
-  /** Where to put them (0 = first); at the end when absent. */
-  position: external_exports.number().int().min(0).max(PLAYLIST_FOLDER_ENTRY_CAP).optional(),
-  /** Add a song even when it is in the list already. Off: a song already there is skipped. */
-  allowDuplicates: external_exports.boolean().default(false)
-});
-var FolderPlaylistAddResult = external_exports.object({ playlist: FolderPlaylistSummary, added: external_exports.number().int().nonnegative(), skipped: external_exports.number().int().nonnegative() });
-var FolderPlaylistRemove = external_exports.object({ entryIds: external_exports.array(FolderPlaylistEntryId).min(1).max(PLAYLIST_ADD_MAX) });
-var FolderPlaylistMove = external_exports.object({ entryId: FolderPlaylistEntryId, to: external_exports.number().int().min(0).max(PLAYLIST_FOLDER_ENTRY_CAP) });
-var PlaylistFolderChange = external_exports.object({
-  relativePath: external_exports.string().trim().min(1).max(500),
-  move: external_exports.boolean().default(true)
-});
-var PlaylistFolderChangeResult = external_exports.object({ folder: PlaylistFolderInfo, moved: external_exports.number().int().nonnegative(), failed: external_exports.array(external_exports.string().max(300)).max(50).default([]) });
-var PLAYLIST_SIDECAR_FORMAT = "airwave-playlist";
-var PlaylistSidecarEntry = external_exports.object({
-  id: FolderPlaylistEntryId,
-  /** The M3U line it belongs to: how a sidecar is matched back to a list edited elsewhere. */
-  location: external_exports.string().max(4096).nullable(),
-  title: external_exports.string().max(300),
-  artist: external_exports.string().max(300),
-  artists: external_exports.array(external_exports.string().max(300)).max(20).default([]),
-  album: external_exports.string().max(300).nullable().default(null),
-  durationSec: external_exports.number().int().nonnegative().nullable().default(null),
-  catalogId: external_exports.string().max(260).nullable().default(null),
-  isrc: external_exports.string().max(20).nullable().default(null),
-  artworkUrl: external_exports.string().max(2048).nullable().default(null),
-  platforms: external_exports.array(CatalogPlatform).max(11).default([]),
-  sources: external_exports.array(CatalogSource).max(20).default([]),
-  addedAt: IsoDateTime.nullable().default(null),
-  addedBy: external_exports.string().max(80).nullable().default(null)
-});
-var PlaylistSidecar = external_exports.object({
-  format: external_exports.literal(PLAYLIST_SIDECAR_FORMAT),
-  version: external_exports.literal(1),
-  id: FolderPlaylistId,
-  name: external_exports.string().max(PLAYLIST_NAME_MAX * 2),
-  description: external_exports.string().max(2e3).nullable().default(null),
-  createdAt: IsoDateTime,
-  updatedAt: IsoDateTime,
-  createdBy: external_exports.string().max(80).nullable().default(null),
-  /** The 2×2 mosaic: the first four songs' artwork. */
-  covers: external_exports.array(external_exports.string().max(2048)).max(4).default([]),
-  entries: external_exports.array(PlaylistSidecarEntry).max(PLAYLIST_FOLDER_ENTRY_CAP)
-});
-
-// ../packages/contracts/src/api/routes.ts
-function defineRoute(route) {
-  return route;
-}
-var Ok = external_exports.object({ ok: external_exports.literal(true) });
-var Paged = (item) => external_exports.object({ items: external_exports.array(item), nextCursor: Cursor.nullable().default(null), total: external_exports.number().int().nonnegative().optional() });
-var PagingQuery = external_exports.object({ cursor: Cursor.optional(), limit: external_exports.coerce.number().int().min(1).max(500).default(100) });
-var HubIdentity = external_exports.object({
-  hubId: Uuid,
-  name: external_exports.string(),
-  version: external_exports.string(),
-  contractsVersion: external_exports.string(),
-  protocolVersion: external_exports.number().int(),
-  minSupportedProtocolVersion: external_exports.number().int(),
-  publicKey: external_exports.string(),
-  fingerprint: external_exports.string(),
-  bindMode: external_exports.enum(["localhost", "lan", "remote"]),
-  publicEndpoint: external_exports.string().url().nullable(),
-  setupComplete: external_exports.boolean(),
-  codeOnlyPairingAvailable: external_exports.boolean().describe("True only when a reachable configured endpoint exists")
-});
-var SessionInfo = external_exports.object({
-  authenticated: external_exports.boolean(),
-  username: external_exports.string().optional(),
-  mustChangePassword: external_exports.boolean().optional(),
-  csrfToken: external_exports.string().optional(),
-  setupComplete: external_exports.boolean(),
-  expiresAt: IsoDateTime.optional()
-});
-var SearchScope = external_exports.enum(["all", "local", "connected", "artists", "albums", "songs", "playlists"]);
-var SearchResultBase = external_exports.object({
-  id: external_exports.string().min(1).max(300).describe("Stable id within a response: provider:kind:providerId"),
-  kind: external_exports.enum(["track", "album", "artist", "playlist"]),
-  provider: ProviderId,
-  providerId: external_exports.string().max(200),
-  title: external_exports.string().max(300),
-  artistName: external_exports.string().max(300).nullable().default(null),
-  albumName: external_exports.string().max(300).nullable().default(null),
-  durationMs: external_exports.number().int().nonnegative().nullable().default(null),
-  artworkUrl: external_exports.string().url().nullable().default(null),
-  canonicalUrl: external_exports.string().url().nullable().default(null),
-  year: external_exports.number().int().nullable().default(null),
-  genre: external_exports.string().max(60).nullable().default(null),
-  genres: external_exports.array(external_exports.string().max(60)).default([]),
-  genreProfile: GenreProfile.default({}),
-  featuredArtists: external_exports.array(external_exports.string().max(300)).default([]),
-  bpm: external_exports.number().positive().max(400).nullable().default(null),
-  bpmSource: BpmSource.nullable().default(null),
-  capabilities: ProviderCapabilities,
-  identity: TrackIdentity.prefault({}),
-  attribution: external_exports.string().max(200).nullable().default(null),
-  cachedAt: IsoDateTime.nullable().default(null),
-  stale: external_exports.boolean().default(false),
-  accessState: external_exports.enum(["available", "requires_auth", "restricted", "unsupported", "temporarily_unavailable"]),
-  previewUrl: external_exports.string().url().nullable().default(null),
-  trackId: Uuid.nullable().default(null).describe("Local/hub track id when the result is a library item")
-});
-var SearchResult = SearchResultBase.extend({
-  variants: external_exports.array(SearchResultBase).default([]).describe("Other sources confidently matched to the same recording")
-});
-var SearchResponse = external_exports.object({
-  query: external_exports.string(),
-  scope: SearchScope,
-  results: external_exports.array(SearchResult),
-  partialFailures: external_exports.array(external_exports.object({ provider: ProviderId, error: external_exports.string(), retryAfterSeconds: external_exports.number().optional() })),
-  sources: external_exports.array(external_exports.object({ provider: ProviderId, state: external_exports.enum(["ok", "failed", "skipped", "requires_auth", "disabled"]), count: external_exports.number().int() })),
-  nextCursor: Cursor.nullable().default(null),
-  tookMs: external_exports.number().nonnegative()
-});
-var ReleaseItem = external_exports.object({
-  releaseGroupId: external_exports.string(),
-  title: external_exports.string(),
-  artistName: external_exports.string(),
-  releaseType: external_exports.string(),
-  date: external_exports.string().nullable(),
-  isReissue: external_exports.boolean(),
-  isDeluxe: external_exports.boolean(),
-  sources: external_exports.array(external_exports.object({ provider: ProviderId, providerId: external_exports.string(), url: external_exports.string().url().nullable(), capabilities: ProviderCapabilities })),
-  metadataSource: external_exports.literal("musicbrainz"),
-  fetchedAt: IsoDateTime,
-  stale: external_exports.boolean()
-});
-var LatestReleasesResponse = external_exports.object({
-  artist: external_exports.object({ name: external_exports.string(), musicbrainzArtistId: external_exports.string().nullable() }),
-  items: external_exports.array(ReleaseItem),
-  partialFailures: external_exports.array(external_exports.object({ provider: ProviderId, error: external_exports.string() })),
-  fetchedAt: IsoDateTime,
-  cacheTtlSeconds: external_exports.number().int()
-});
-var DeviceView = Device.extend({
-  online: external_exports.boolean(),
-  latencyMs: external_exports.number().nullable(),
-  connectedGroupId: Uuid.nullable(),
-  connectedAt: IsoDateTime.nullable(),
-  ipDisplay: external_exports.string().nullable(),
-  syncDriftMs: external_exports.number().nullable(),
-  transferState: external_exports.string().nullable(),
-  credentialCount: external_exports.number().int()
-});
-var PairingSessionView = PairingSession.omit({ codeHash: true }).extend({ deepLink: external_exports.string().optional() });
-var GroupMemberView = GroupMembership.extend({ online: external_exports.boolean(), latencyMs: external_exports.number().nullable().default(null) });
-var GroupView = Group.extend({
-  members: external_exports.array(GroupMemberView),
-  queueLength: external_exports.number().int().nonnegative(),
-  listenerCount: external_exports.number().int().nonnegative(),
-  playback: GroupPlaybackState.nullable(),
-  currentTrackTitle: external_exports.string().nullable(),
-  myRole: GroupRole.nullable().default(null)
-});
-var QueueCommandResult = external_exports.object({
-  accepted: external_exports.boolean(),
-  revision: external_exports.number().int().nonnegative(),
-  queue: Queue,
-  playback: GroupPlaybackState,
-  rejection: external_exports.object({ code: external_exports.string(), reason: external_exports.string() }).nullable().default(null),
-  idempotentReplay: external_exports.boolean().default(false)
-});
-var GroupAggregateView = external_exports.object({
-  groupId: Uuid,
-  participantCount: external_exports.number().int().nonnegative(),
-  minimumParticipants: external_exports.number().int().positive(),
-  available: external_exports.boolean(),
-  reason: external_exports.string().nullable(),
-  sharedFavorites: external_exports.array(external_exports.object({ key: external_exports.string(), kind: external_exports.enum(["artist", "album", "genre"]), participants: external_exports.number().int(), weight: external_exports.number() })),
-  complementaryGenres: external_exports.array(external_exports.object({ key: external_exports.string(), weight: external_exports.number() })),
-  overlap: external_exports.object({ artists: external_exports.number().min(0).max(1), albums: external_exports.number().min(0).max(1), genres: external_exports.number().min(0).max(1), eras: external_exports.number().min(0).max(1) }).nullable(),
-  comparison: external_exports.object({
-    overlapPercent: external_exports.object({ artists: external_exports.number(), albums: external_exports.number(), genres: external_exports.number(), eras: external_exports.number() }),
-    discoveryRate: external_exports.object({ mine: external_exports.number(), group: external_exports.number() }),
-    listeningPatternSimilarity: external_exports.number().min(0).max(1),
-    newToMe: external_exports.array(external_exports.object({ key: external_exports.string(), kind: external_exports.enum(["artist", "album", "genre"]), weight: external_exports.number() })),
-    incompleteData: external_exports.array(external_exports.string())
-  }).nullable(),
-  recommendationAcceptance: external_exports.number().min(0).max(1).nullable()
-});
-var NetworkConfig = external_exports.object({
-  bindMode: external_exports.enum(["localhost", "lan", "remote"]),
-  bindAddress: external_exports.string(),
-  port: external_exports.number().int().positive(),
-  publicEndpoint: external_exports.string().url().nullable(),
-  trustedProxyCidrs: external_exports.array(external_exports.string()),
-  ipLogging: external_exports.object({ mode: external_exports.enum(["truncated", "hashed", "full"]), retentionDays: external_exports.number().int().min(1).max(365) }),
-  tlsTerminatedByProxy: external_exports.boolean(),
-  restartRequired: external_exports.boolean().default(false),
-  warnings: external_exports.array(external_exports.string()).default([])
-});
-var OverviewMetrics = external_exports.object({
-  hub: HubIdentity,
-  uptimeSeconds: external_exports.number(),
-  startedAt: IsoDateTime,
-  connections: external_exports.object({ active: external_exports.number().int(), players: external_exports.number().int(), companions: external_exports.number().int(), historical: external_exports.number().int(), reconnects: external_exports.number().int(), wsErrors: external_exports.number().int() }),
-  pairing: external_exports.object({ pending: external_exports.number().int(), attempts: external_exports.number().int(), failures: external_exports.number().int() }),
-  groups: external_exports.array(external_exports.object({ groupId: Uuid, name: external_exports.string(), queueLength: external_exports.number().int(), listeners: external_exports.number().int(), status: external_exports.string() })),
-  providers: external_exports.array(ProviderHealth),
-  jobs: external_exports.object({ queued: external_exports.number().int(), running: external_exports.number().int(), failed: external_exports.number().int(), completed: external_exports.number().int() }),
-  discord: DiscordStatus,
-  database: external_exports.object({ migrationVersion: external_exports.number().int(), sizeBytes: external_exports.number().int(), lastBackupAt: IsoDateTime.nullable(), walMode: external_exports.boolean() }),
-  storage: external_exports.object({ dataDir: external_exports.string(), freeBytes: external_exports.number().int().nullable(), totalBytes: external_exports.number().int().nullable() }),
-  alerts: external_exports.array(external_exports.object({ level: external_exports.enum(["info", "warning", "error"]), message: external_exports.string() })),
-  memoryRssBytes: external_exports.number().int()
-});
-var ConnectionView = external_exports.object({
-  deviceId: Uuid,
-  name: external_exports.string(),
-  kind: DeviceKind,
-  appVersion: external_exports.string(),
-  protocolVersion: external_exports.number().int(),
-  scopes: external_exports.array(Scope),
-  groupId: Uuid.nullable(),
-  connectedAt: IsoDateTime,
-  lastSeenAt: IsoDateTime,
-  latencyMs: external_exports.number().nullable(),
-  syncDriftMs: external_exports.number().nullable(),
-  transferState: external_exports.string().nullable(),
-  ipDisplay: external_exports.string().nullable(),
-  reconnects: external_exports.number().int()
-});
-var FormatAvailability = external_exports.object({
-  format: OutputFormat,
-  available: external_exports.boolean(),
-  lossy: external_exports.boolean(),
-  reason: external_exports.string().nullable(),
-  qualityNote: external_exports.string()
-});
-var DownloadAuthorizationInput = external_exports.object({ basis: DownloadAuthorizationBasis, evidence: external_exports.string().max(500).optional(), acknowledged: external_exports.literal(true) });
-var DownloadTargetInput = external_exports.object({ destination: DownloadDestination.exclude(["ask"]), directoryId: external_exports.string().max(200).optional(), filenameTemplate: external_exports.string().max(200).optional(), format: OutputFormat.default("original"), quality: external_exports.string().max(40).optional() });
-var DownloadBatchResult = external_exports.object({
-  batch: external_exports.object({
-    id: Uuid.nullable().describe("Null when the link was a single track"),
-    kind: external_exports.enum(["track", "playlist"]),
-    title: external_exports.string().max(300).nullable(),
-    listed: external_exports.number().int().nonnegative().nullable(),
-    created: external_exports.number().int().nonnegative(),
-    cap: external_exports.number().int().positive(),
-    capped: external_exports.boolean(),
-    skipped: external_exports.array(external_exports.object({ url: external_exports.string().max(2048).nullable(), title: external_exports.string().max(300).nullable(), reason: external_exports.enum(["duplicate", "not-allowed", "unavailable"]) })).max(DOWNLOAD_BATCH_CAP)
-  }),
-  items: external_exports.array(DownloadJob).max(DOWNLOAD_BATCH_CAP),
-  message: external_exports.string().max(500)
-});
-var TasteProfileView = external_exports.object({
-  ownerId: Uuid,
-  computedAt: IsoDateTime,
-  eventCount: external_exports.number().int(),
-  dimensions: external_exports.record(external_exports.string(), external_exports.array(external_exports.object({ key: external_exports.string(), weight: external_exports.number() }))),
-  contexts: external_exports.array(external_exports.object({ kind: external_exports.string(), id: external_exports.string(), name: external_exports.string().nullable(), eventCount: external_exports.number().int(), topArtists: external_exports.array(external_exports.object({ key: external_exports.string(), weight: external_exports.number() })) })),
-  discoveryPreference: external_exports.number(),
-  popularityPreference: external_exports.number(),
-  coldStart: external_exports.boolean()
-});
-var ProfileName = external_exports.string().trim().transform((name) => name.normalize("NFC")).pipe(external_exports.string().min(3).max(40).regex(/^[\p{L}\p{N}](?:[\p{L}\p{N} ._-]*[\p{L}\p{N}])?$/u, 'Use letters, numbers, spaces, ".", "_" or "-", starting and ending with a letter or number'));
-var ProfilePlaylistId = external_exports.string().min(1).max(120).regex(/^[A-Za-z0-9._:-]+$/);
-var ProfileSummary = external_exports.object({ id: Uuid, displayName: DisplayName, avatarUrl: external_exports.string().nullable(), playlistCount: external_exports.number().int().nonnegative() });
-var ProfileView = external_exports.object({
-  id: Uuid,
-  displayName: DisplayName,
-  avatarUrl: external_exports.string().nullable(),
-  playlists: external_exports.array(external_exports.object({ id: external_exports.string(), name: external_exports.string(), tracks: external_exports.number().int().nonnegative(), updatedAt: IsoDateTime }))
-});
-var ProfileAdminView = ProfileSummary.extend({ claimed: external_exports.boolean(), updatedAt: IsoDateTime });
-var InviteState = external_exports.enum(["open", "used", "expired", "withdrawn", "declined"]);
-var InviteView = external_exports.object({
-  inviteId: Uuid,
-  role: GroupRole,
-  createdBy: external_exports.string(),
-  createdAt: IsoDateTime,
-  expiresAt: IsoDateTime,
-  toProfileId: Uuid.nullable(),
-  toName: external_exports.string().nullable(),
-  state: InviteState,
-  usedBy: external_exports.string().nullable(),
-  answeredAt: IsoDateTime.nullable()
-});
-var InvitePreview = external_exports.object({ groupName: external_exports.string(), memberCount: external_exports.number().int().nonnegative(), fromName: external_exports.string(), role: GroupRole, expiresAt: IsoDateTime });
-var MyInvite = external_exports.object({ inviteId: Uuid, groupId: Uuid, groupName: external_exports.string(), fromName: external_exports.string(), role: GroupRole, expiresAt: IsoDateTime });
-var BackupSpace = external_exports.object({
-  path: external_exports.string(),
-  freeBytes: external_exports.number().int().nonnegative().nullable(),
-  totalBytes: external_exports.number().int().nonnegative().nullable(),
-  lastArchiveBytes: external_exports.number().int().nonnegative().nullable(),
-  keep: external_exports.number().int().positive().nullable()
-});
-var BackupParts = external_exports.object({ credentials: external_exports.boolean(), activity: external_exports.boolean(), caches: external_exports.boolean() });
-var BackupFrequency = external_exports.enum(["off", "daily", "weekly"]);
-var BackupSchedule = external_exports.object({
-  frequency: BackupFrequency,
-  time: external_exports.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time such as 03:00"),
-  weekday: external_exports.number().int().min(0).max(6)
-});
-var BackupSettings = external_exports.object({
-  /** A folder inside the data volume, relative to it ("backups", "archive/hub"). */
-  location: external_exports.string().min(1).max(300),
-  include: BackupParts,
-  schedule: BackupSchedule,
-  /** How many scheduled backups to keep; 0 keeps every one. Backups made by hand are never pruned. */
-  keep: external_exports.number().int().min(0).max(100)
-});
-var BackupSettingsView = BackupSettings.extend({
-  /** Where backups are written, as the container sees it. */
-  path: external_exports.string(),
-  /** The data volume the location is relative to. */
-  dataDir: external_exports.string(),
-  /** True when NP_BACKUP_DIR sets the folder, which the admin window cannot change. */
-  locationFixed: external_exports.boolean(),
-  nextRunAt: IsoDateTime.nullable(),
-  lastRunAt: IsoDateTime.nullable()
-});
-var ShareSources = external_exports.object({
-  playlists: external_exports.array(external_exports.object({ id: Uuid, name: external_exports.string(), trackCount: external_exports.number().int().nonnegative() })),
-  albums: external_exports.array(external_exports.object({ id: external_exports.string().min(1).max(200), title: external_exports.string(), artistName: external_exports.string().nullable(), trackCount: external_exports.number().int().nonnegative() }))
-});
-var groupParams = external_exports.object({ groupId: Uuid });
-var routes = {
-  /* health */
-  healthz: defineRoute({ method: "GET", path: "/healthz", absolute: true, operationId: "healthz", summary: "Liveness probe", tags: ["health"], auth: "none", rateLimit: "none", response: external_exports.object({ status: external_exports.enum(["ok", "db-closed"]), version: external_exports.string() }) }),
-  readyz: defineRoute({ method: "GET", path: "/readyz", absolute: true, operationId: "readyz", summary: "Readiness probe", tags: ["health"], auth: "none", rateLimit: "none", response: external_exports.object({ status: external_exports.enum(["ok", "starting", "degraded", "stopping"]), checks: external_exports.record(external_exports.string(), external_exports.enum(["ok", "fail", "skipped"])) }) }),
-  version: defineRoute({ method: "GET", path: "/version", operationId: "getVersion", summary: "Version and compatibility", tags: ["health"], auth: "none", rateLimit: "none", response: external_exports.object({ version: external_exports.string(), contractsVersion: external_exports.string(), protocolVersion: external_exports.number().int(), minSupportedProtocolVersion: external_exports.number().int(), node: external_exports.string(), ffmpeg: external_exports.object({ available: external_exports.boolean(), version: external_exports.string().nullable() }) }) }),
-  /* hub identity + auth */
-  hubIdentity: defineRoute({ method: "GET", path: "/hub", operationId: "getHubIdentity", summary: "Hub identity (stable id, fingerprint, bind mode)", tags: ["hub"], auth: "none", response: HubIdentity }),
-  authSession: defineRoute({ method: "GET", path: "/auth/session", operationId: "getSession", summary: "Current admin session", tags: ["auth"], auth: "none", setupRequired: false, response: SessionInfo }),
-  authLogin: defineRoute({ method: "POST", path: "/auth/login", operationId: "login", summary: "Admin login (bootstrap admin/admin works exactly once on fresh state)", tags: ["auth"], auth: "none", setupRequired: false, rateLimit: "auth", body: external_exports.object({ username: external_exports.string().min(1).max(64), password: external_exports.string().min(1).max(512) }), response: SessionInfo }),
-  authChangePassword: defineRoute({ method: "POST", path: "/auth/change-password", operationId: "changePassword", summary: "Replace the admin password (required before any remote/provider feature)", tags: ["auth"], auth: "admin", setupRequired: false, rateLimit: "auth", body: external_exports.object({ currentPassword: external_exports.string().min(1).max(512), newPassword: external_exports.string().min(12).max(512) }), response: SessionInfo }),
-  authLogout: defineRoute({ method: "POST", path: "/auth/logout", operationId: "logout", summary: "Logout and revoke session", tags: ["auth"], auth: "admin", setupRequired: false, response: Ok }),
-  securitySessions: defineRoute({ method: "GET", path: "/security/sessions", operationId: "listSessions", summary: "Active admin sessions", tags: ["security"], auth: "admin", response: external_exports.object({ items: external_exports.array(external_exports.object({ id: external_exports.string(), createdAt: IsoDateTime, lastSeenAt: IsoDateTime, expiresAt: IsoDateTime, ipDisplay: external_exports.string().nullable(), userAgent: external_exports.string().nullable(), current: external_exports.boolean() })) }) }),
-  securityRevokeSession: defineRoute({ method: "DELETE", path: "/security/sessions/:sessionId", operationId: "revokeSession", summary: "Revoke an admin session", tags: ["security"], auth: "admin", params: external_exports.object({ sessionId: external_exports.string() }), response: Ok }),
-  securityAudit: defineRoute({ method: "GET", path: "/security/audit", operationId: "listAudit", summary: "Security audit log", tags: ["security"], auth: "admin", query: PagingQuery.extend({ action: external_exports.string().optional() }), response: Paged(AuditEvent) }),
-  /* pairing */
-  pairingCreate: defineRoute({ method: "POST", path: "/pairing/sessions", operationId: "createPairingSession", summary: "Create a short-lived single-use pairing session", tags: ["pairing"], auth: "admin", rateLimit: "write", body: external_exports.object({ deviceKind: DeviceKind, scopes: external_exports.array(Scope).min(1), ttlSeconds: external_exports.number().int().min(60).max(3600).default(600) }), response: external_exports.object({ sessionId: Uuid, code: external_exports.string(), expiresAt: IsoDateTime, deepLink: external_exports.string(), qrSvg: external_exports.string(), hubFingerprint: external_exports.string(), endpointKnown: external_exports.boolean(), note: external_exports.string() }), responseStatus: 201 }),
-  pairingList: defineRoute({ method: "GET", path: "/pairing/sessions", operationId: "listPairingSessions", summary: "List pairing sessions (no codes)", tags: ["pairing"], auth: "admin", response: external_exports.object({ items: external_exports.array(PairingSessionView) }) }),
-  pairingRevoke: defineRoute({ method: "DELETE", path: "/pairing/sessions/:sessionId", operationId: "revokePairingSession", summary: "Revoke a pairing session", tags: ["pairing"], auth: "admin", params: external_exports.object({ sessionId: Uuid }), response: Ok }),
-  pairingClaim: defineRoute({ method: "POST", path: "/pairing/claim", operationId: "claimPairing", summary: "Joining device presents code, name and its device identity", tags: ["pairing"], auth: "none", rateLimit: "pairing", body: external_exports.object({
-    code: external_exports.string().min(8).max(24),
-    deviceName: external_exports.string().min(1).max(80),
-    deviceKind: DeviceKind,
-    /** Opaque per-device identity, not a key pair: no device signs anything and no private key exists. Named `publicKey` because devices paired against that field; renaming it is a protocol break and belongs to the next version bump. */
-    publicKey: external_exports.string().min(16).max(4096),
-    appVersion: external_exports.string().max(40),
-    protocolVersion: external_exports.number().int().positive(),
-    platform: external_exports.string().max(80).optional()
-  }), response: external_exports.object({ sessionId: Uuid, claimSecret: external_exports.string(), verificationFingerprint: external_exports.string(), hubFingerprint: external_exports.string(), hubId: Uuid, hubName: external_exports.string(), expiresAt: IsoDateTime }) }),
-  pairingConfirm: defineRoute({ method: "POST", path: "/pairing/sessions/:sessionId/confirm", operationId: "confirmPairing", summary: "Authorized user confirms the verification fingerprint", tags: ["pairing"], auth: "admin", params: external_exports.object({ sessionId: Uuid }), body: external_exports.object({ verificationFingerprint: external_exports.string() }), response: Ok }),
-  pairingStatus: defineRoute({ method: "POST", path: "/pairing/status", operationId: "pairingStatus", summary: "Joining device polls for confirmation", tags: ["pairing"], auth: "none", rateLimit: "pairing", body: external_exports.object({ sessionId: Uuid, claimSecret: external_exports.string() }), response: external_exports.object({ state: external_exports.enum(["pending", "claimed", "confirmed", "consumed", "expired", "revoked"]) }) }),
-  pairingComplete: defineRoute({ method: "POST", path: "/pairing/complete", operationId: "completePairing", summary: "Exchange a confirmed session for a scoped, revocable device credential (single use)", tags: ["pairing"], auth: "none", rateLimit: "pairing", body: external_exports.object({ sessionId: Uuid, claimSecret: external_exports.string() }), response: DeviceCredentialSecret }),
-  /* devices */
-  devicesList: defineRoute({ method: "GET", path: "/devices", operationId: "listDevices", summary: "Paired devices with connection state", tags: ["devices"], auth: "admin", response: external_exports.object({ items: external_exports.array(DeviceView) }) }),
-  devicesRevoke: defineRoute({ method: "DELETE", path: "/devices/:deviceId", operationId: "revokeDevice", summary: "Revoke a device and all its credentials", tags: ["devices"], auth: "admin", params: external_exports.object({ deviceId: Uuid }), response: Ok }),
-  devicesUpdate: defineRoute({ method: "PATCH", path: "/devices/:deviceId", operationId: "updateDevice", summary: "Update device name or scopes", tags: ["devices"], auth: "admin", params: external_exports.object({ deviceId: Uuid }), body: external_exports.object({ name: external_exports.string().min(1).max(80).optional(), scopes: external_exports.array(Scope).optional() }), response: Device }),
-  devicesMe: defineRoute({ method: "GET", path: "/devices/me", operationId: "getMyDevice", summary: "Device credential introspection", tags: ["devices"], auth: "device", response: external_exports.object({ device: Device, scopes: external_exports.array(Scope), hub: HubIdentity, user: external_exports.object({ id: Uuid, displayName: external_exports.string() }) }) }),
-  /* search + providers */
-  search: defineRoute({ method: "GET", path: "/search", operationId: "search", summary: "Aggregate search across enabled providers (partial results on failure)", tags: ["search"], auth: "admin-or-device", scopes: ["search:use"], rateLimit: "search", query: external_exports.object({ q: external_exports.string().min(1).max(200), scope: SearchScope.default("all"), providers: external_exports.string().optional().describe("Comma-separated provider filter"), cursor: Cursor.optional(), limit: external_exports.coerce.number().int().min(1).max(50).default(25) }), response: SearchResponse }),
-  providersList: defineRoute({ method: "GET", path: "/providers", operationId: "listProviders", summary: "Provider capability matrix and health", tags: ["providers"], auth: "admin-or-device", setupRequired: false, response: external_exports.object({ items: external_exports.array(ProviderDescriptor), health: external_exports.array(ProviderHealth) }) }),
-  providersConfigGet: defineRoute({ method: "GET", path: "/providers/:provider/config", operationId: "getProviderConfig", summary: "Application-level provider configuration (secrets masked)", tags: ["providers"], auth: "admin", params: external_exports.object({ provider: ProviderId }), response: ProviderAppConfigView }),
-  providersConfigPut: defineRoute({ method: "PUT", path: "/providers/:provider/config", operationId: "putProviderConfig", summary: "Set application credentials once (admin); never returned", tags: ["providers"], auth: "admin", rateLimit: "write", params: external_exports.object({ provider: ProviderId }), body: ProviderAppConfigInput.omit({ provider: true }), response: ProviderAppConfigView }),
-  providersTest: defineRoute({ method: "POST", path: "/providers/:provider/test", operationId: "testProvider", summary: "Test provider connectivity/credentials", tags: ["providers"], auth: "admin", params: external_exports.object({ provider: ProviderId }), response: external_exports.object({ ok: external_exports.boolean(), latencyMs: external_exports.number().nullable(), message: external_exports.string() }) }),
-  radioNowPlaying: defineRoute({ method: "GET", path: "/radio/now-playing", operationId: "radioNowPlaying", summary: "The song an internet radio station says it is playing, read from its ICY metadata", tags: ["search"], auth: "admin-or-device", scopes: ["search:use"], rateLimit: "search", query: external_exports.object({ url: external_exports.string().min(1).max(2048) }), response: StationNowPlaying }),
-  providersResolve: defineRoute({ method: "GET", path: "/providers/resolve", operationId: "resolveUrl", summary: "Resolve a pasted URL or id to a capability-annotated result", tags: ["providers"], auth: "admin-or-device", scopes: ["search:use"], rateLimit: "search", query: external_exports.object({ url: external_exports.string().min(1).max(2048) }), response: SearchResult }),
-  providersUsage: defineRoute({ method: "GET", path: "/providers/usage", operationId: "providerUsage", summary: "Quota budgets, circuit state and request classes", tags: ["providers"], auth: "admin", response: external_exports.object({ items: external_exports.array(external_exports.object({ provider: ProviderId, health: ProviderHealth, budget: external_exports.object({ perMinute: external_exports.number(), perDay: external_exports.number().nullable(), usedMinute: external_exports.number(), usedDay: external_exports.number(), shedding: external_exports.array(external_exports.string()) }), queueDepth: external_exports.record(external_exports.string(), external_exports.number()), concurrency: external_exports.object({ limit: external_exports.number(), inFlight: external_exports.number() }) })) }) }),
-  /* the music catalog (DEC-039): keyless search across services, merged; see packages/contracts/src/api/catalog.ts */
-  catalogSearch: defineRoute({ method: "GET", path: "/catalog/search", operationId: "catalogSearch", summary: "Songs, artists and albums across the keyless music services, merged, streamed as NDJSON (one CatalogSearchChunk per line, a done chunk last). ?stream=0 answers with one CatalogSearchAggregate instead.", tags: ["catalog"], auth: "admin-or-device", scopes: ["search:use"], rateLimit: "search", query: CatalogSearchRequest, response: CatalogSearchChunk, responseContentType: NDJSON_CONTENT_TYPE }),
-  catalogAlbum: defineRoute({ method: "GET", path: "/catalog/album", operationId: "catalogAlbum", summary: "An album by platform:id: cover, label, date and its tracks (paged)", tags: ["catalog"], auth: "admin-or-device", scopes: ["search:use"], rateLimit: "search", query: CatalogAlbumRequest, response: CatalogAlbumDetail }),
-  catalogArtist: defineRoute({ method: "GET", path: "/catalog/artist", operationId: "catalogArtist", summary: "An artist by platform:id: picture, top tracks and albums (paged)", tags: ["catalog"], auth: "admin-or-device", scopes: ["search:use"], rateLimit: "search", query: CatalogArtistRequest, response: CatalogArtistDetail }),
-  catalogResolve: defineRoute({ method: "GET", path: "/catalog/resolve", operationId: "catalogResolve", summary: "What a pasted music link is: a track, or an album or playlist with every song (paged), read keylessly (public APIs, yt-dlp, spotDL)", tags: ["catalog"], auth: "admin-or-device", scopes: ["search:use"], rateLimit: "search", query: CatalogResolveRequest, response: CatalogResolveResult }),
-  catalogLyrics: defineRoute({ method: "GET", path: "/catalog/lyrics", operationId: "catalogLyrics", summary: "Synced and plain lyrics from LRCLIB", tags: ["catalog"], auth: "admin-or-device", scopes: ["search:use"], rateLimit: "search", query: CatalogLyricsRequest, response: CatalogLyrics }),
-  catalogEnrich: defineRoute({ method: "GET", path: "/catalog/enrich", operationId: "catalogEnrich", summary: "Genre, label and year from MusicBrainz by ISRC, and the song on other platforms", tags: ["catalog"], auth: "admin-or-device", scopes: ["search:use"], rateLimit: "search", query: CatalogEnrichRequest, response: CatalogEnrichment }),
-  catalogDownload: defineRoute({ method: "POST", path: "/catalog/download", operationId: "catalogDownload", summary: "Queue a catalog track through the download queue, from its best downloadable source, tagged with ISRC, genre, label, year and (setting) lyrics", tags: ["catalog", "downloads"], auth: "admin-or-device", scopes: ["downloads:request"], rateLimit: "write", body: external_exports.object({ track: CatalogTrack, authorization: DownloadAuthorizationInput, target: DownloadTargetInput }), response: external_exports.object({ job: DownloadJob, source: CatalogSource, embedded: external_exports.object({ isrc: external_exports.boolean(), genre: external_exports.boolean(), label: external_exports.boolean(), year: external_exports.boolean(), lyrics: external_exports.boolean() }) }), responseStatus: 201 }),
-  catalogSettingsGet: defineRoute({ method: "GET", path: "/catalog/settings", operationId: "getCatalogSettings", summary: "Which catalog services are asked, lyrics embedding, and whether a SongLink key is set", tags: ["catalog"], auth: "admin", response: CatalogSettingsView }),
-  catalogSettingsPut: defineRoute({ method: "PUT", path: "/catalog/settings", operationId: "putCatalogSettings", summary: "Change catalog services, lyrics embedding, or the (write-only) SongLink key", tags: ["catalog"], auth: "admin", rateLimit: "write", body: CatalogSettingsInput, response: CatalogSettingsView }),
-  /*
-   * Starred albums and playlists (UX-SEARCH-005). The admin's own; a device's own (`library:sync`),
-   * with the admin's starred lists as `shared`, so a player can sync stars (DEC-041).
-   */
-  catalogSavedList: defineRoute({ method: "GET", path: "/catalog/saved", operationId: "listSavedCollections", summary: "The albums and playlists the caller starred, newest first; for a device, the hub admin\u2019s starred lists as `shared`", tags: ["catalog"], auth: "admin-or-device", scopes: ["library:sync"], response: SavedCollectionList }),
-  catalogSavedPut: defineRoute({ method: "PUT", path: "/catalog/saved", operationId: "saveCollection", summary: "Star an album or playlist in the caller\u2019s own library (by its ref; saving it again refreshes it)", tags: ["catalog"], auth: "admin-or-device", scopes: ["library:sync"], rateLimit: "write", body: SavedCollection, response: SavedCollectionList }),
-  catalogSavedDelete: defineRoute({ method: "DELETE", path: "/catalog/saved", operationId: "unsaveCollection", summary: "Un-star an album or playlist in the caller\u2019s own library", tags: ["catalog"], auth: "admin-or-device", scopes: ["library:sync"], rateLimit: "write", query: CatalogCollectionRef.pick({ platform: true, kind: true, id: true }), response: SavedCollectionList }),
-  /*
-   * The hub's playlist folder (DEC-041; UX-PL-001…): one .m3u8 and one .airwave.json per playlist in
-   * `<data>/playlists` (Music ▸ Playlists). A device with `playlists:use` reads every list, makes new
-   * ones and files songs into any; it removes, moves, renames and deletes only in a list it made, or
-   * (removing) entries it added. The admin may do everything.
-   */
-  playlistsList: defineRoute({ method: "GET", path: "/playlists", operationId: "listFolderPlaylists", summary: "The playlists in the hub\u2019s playlist folder, rescanned (hand-made .m3u/.m3u8 files included); with catalogId/isrc, whether each holds that song", tags: ["playlists"], auth: "admin-or-device", scopes: ["playlists:use"], query: FolderPlaylistListQuery, response: FolderPlaylistList }),
-  playlistsCreate: defineRoute({ method: "POST", path: "/playlists", operationId: "createFolderPlaylist", summary: "A new playlist in the folder (a sanitised, unique file name), optionally with its first songs", tags: ["playlists"], auth: "admin-or-device", scopes: ["playlists:use"], rateLimit: "write", body: FolderPlaylistCreate, response: FolderPlaylistSummary, responseStatus: 201 }),
-  playlistsFolderGet: defineRoute({ method: "GET", path: "/playlists/folder", operationId: "getPlaylistFolder", summary: "Where the hub keeps playlists, inside the data volume", tags: ["playlists"], auth: "admin", response: PlaylistFolderInfo }),
-  playlistsFolderPut: defineRoute({ method: "PUT", path: "/playlists/folder", operationId: "putPlaylistFolder", summary: "Keep playlists in another folder inside the data volume (under playlists/ or library/), moving the ones already kept when asked", tags: ["playlists"], auth: "admin", rateLimit: "write", body: PlaylistFolderChange, response: PlaylistFolderChangeResult }),
-  playlistsGet: defineRoute({ method: "GET", path: "/playlists/:playlistId", operationId: "getFolderPlaylist", summary: "One playlist and a page of its songs", tags: ["playlists"], auth: "admin-or-device", scopes: ["playlists:use"], params: external_exports.object({ playlistId: FolderPlaylistId }), query: FolderPlaylistPageQuery, response: FolderPlaylistPage }),
-  playlistsUpdate: defineRoute({ method: "PATCH", path: "/playlists/:playlistId", operationId: "updateFolderPlaylist", summary: "Rename a playlist (its files follow) or change its description", tags: ["playlists"], auth: "admin-or-device", scopes: ["playlists:use"], rateLimit: "write", params: external_exports.object({ playlistId: FolderPlaylistId }), body: FolderPlaylistUpdate, response: FolderPlaylistSummary }),
-  playlistsDelete: defineRoute({ method: "DELETE", path: "/playlists/:playlistId", operationId: "deleteFolderPlaylist", summary: "Delete a playlist\u2019s .m3u8 and its sidecar (never the songs)", tags: ["playlists"], auth: "admin-or-device", scopes: ["playlists:use"], rateLimit: "write", params: external_exports.object({ playlistId: FolderPlaylistId }), response: Ok }),
-  playlistsAdd: defineRoute({ method: "POST", path: "/playlists/:playlistId/entries", operationId: "addFolderPlaylistEntries", summary: "File songs into a playlist: a relative path when the song is in the library, else its best source URL, with its catalog metadata in the sidecar", tags: ["playlists"], auth: "admin-or-device", scopes: ["playlists:use"], rateLimit: "write", params: external_exports.object({ playlistId: FolderPlaylistId }), body: FolderPlaylistAdd, response: FolderPlaylistAddResult }),
-  playlistsRemove: defineRoute({ method: "POST", path: "/playlists/:playlistId/entries/remove", operationId: "removeFolderPlaylistEntries", summary: "Take songs out of a playlist", tags: ["playlists"], auth: "admin-or-device", scopes: ["playlists:use"], rateLimit: "write", params: external_exports.object({ playlistId: FolderPlaylistId }), body: FolderPlaylistRemove, response: FolderPlaylistSummary }),
-  playlistsMove: defineRoute({ method: "POST", path: "/playlists/:playlistId/entries/move", operationId: "moveFolderPlaylistEntry", summary: "Move one song to another place in the playlist", tags: ["playlists"], auth: "admin-or-device", scopes: ["playlists:use"], rateLimit: "write", params: external_exports.object({ playlistId: FolderPlaylistId }), body: FolderPlaylistMove, response: FolderPlaylistSummary }),
-  playlistsExport: defineRoute({ method: "GET", path: "/playlists/:playlistId/export", operationId: "exportFolderPlaylist", summary: "The playlist as its .m3u8 file", tags: ["playlists"], auth: "admin-or-device", scopes: ["playlists:use"], params: external_exports.object({ playlistId: FolderPlaylistId }), response: external_exports.unknown(), responseContentType: "audio/x-mpegurl" }),
-  artistReleases: defineRoute({ method: "GET", path: "/artists/releases", operationId: "latestReleases", summary: "Latest releases from MusicBrainz plus enabled playback providers", tags: ["discovery"], auth: "admin-or-device", scopes: ["search:use"], rateLimit: "search", query: external_exports.object({ mbid: external_exports.string().optional(), name: external_exports.string().optional(), refresh: external_exports.coerce.boolean().default(false) }), response: LatestReleasesResponse }),
-  /* per-user provider accounts */
-  accountsList: defineRoute({ method: "GET", path: "/accounts", operationId: "listAccounts", summary: "The caller's connected provider accounts", tags: ["accounts"], auth: "device", response: external_exports.object({ items: external_exports.array(ProviderAccount), available: external_exports.array(external_exports.object({ provider: ProviderId, configured: external_exports.boolean(), reason: external_exports.string().nullable() })) }) }),
-  accountsConnectStart: defineRoute({ method: "POST", path: "/accounts/:provider/connect", operationId: "startAccountConnect", summary: "Begin OAuth 2.0 authorization-code (+PKCE) flow", tags: ["accounts"], auth: "device", rateLimit: "write", params: external_exports.object({ provider: ProviderId }), body: external_exports.object({ returnTo: external_exports.string().max(2048).optional() }), response: external_exports.object({ authorizationUrl: external_exports.string().url(), state: external_exports.string(), scopes: external_exports.array(external_exports.string()) }) }),
-  accountsCallback: defineRoute({ method: "GET", path: "/accounts/:provider/callback", operationId: "accountCallback", summary: "OAuth redirect target (exchanges code server-side, redirects back)", tags: ["accounts"], auth: "none", rateLimit: "auth", params: external_exports.object({ provider: ProviderId }), query: external_exports.object({ code: external_exports.string().optional(), state: external_exports.string(), error: external_exports.string().optional() }), response: external_exports.string(), responseContentType: "text/html" }),
-  accountsDisconnect: defineRoute({ method: "DELETE", path: "/accounts/:provider", operationId: "disconnectAccount", summary: "Revoke and delete a provider connection", tags: ["accounts"], auth: "device", params: external_exports.object({ provider: ProviderId }), response: Ok }),
-  accountsSync: defineRoute({ method: "POST", path: "/accounts/:provider/sync", operationId: "syncAccount", summary: "Queue an incremental import of likes/playlists", tags: ["accounts"], auth: "device", rateLimit: "write", params: external_exports.object({ provider: ProviderId }), response: external_exports.object({ jobId: Uuid, status: external_exports.string() }) }),
-  accountsSyncStatus: defineRoute({ method: "GET", path: "/accounts/:provider/sync", operationId: "accountSyncStatus", summary: "Import checkpoint status", tags: ["accounts"], auth: "device", params: external_exports.object({ provider: ProviderId }), response: UserPlatformSync }),
-  /* groups */
-  groupsList: defineRoute({ method: "GET", path: "/groups", operationId: "listGroups", summary: "Groups visible to the caller", tags: ["groups"], auth: "admin-or-device", response: external_exports.object({ items: external_exports.array(GroupView) }) }),
-  groupsCreate: defineRoute({ method: "POST", path: "/groups", operationId: "createGroup", summary: "Create a group", tags: ["groups"], auth: "admin-or-device", scopes: ["group:member"], rateLimit: "write", body: external_exports.object({ name: external_exports.string().min(1).max(80), settings: GroupSettings.partial().optional() }), response: GroupView, responseStatus: 201 }),
-  groupsGet: defineRoute({ method: "GET", path: "/groups/:groupId", operationId: "getGroup", summary: "Group detail", tags: ["groups"], auth: "admin-or-device", params: groupParams, response: GroupView }),
-  groupsUpdate: defineRoute({ method: "PATCH", path: "/groups/:groupId", operationId: "updateGroup", summary: "Rename or change settings", tags: ["groups"], auth: "admin-or-device", scopes: ["group:admin"], params: groupParams, body: external_exports.object({ name: external_exports.string().min(1).max(80).optional(), settings: GroupSettings.partial().optional() }), response: GroupView }),
-  groupsArchive: defineRoute({ method: "POST", path: "/groups/:groupId/archive", operationId: "archiveGroup", summary: "Archive a group", tags: ["groups"], auth: "admin-or-device", scopes: ["group:admin"], params: groupParams, response: Ok }),
-  groupsInvite: defineRoute({ method: "POST", path: "/groups/:groupId/invites", operationId: "createInvite", summary: "Create an invite code", tags: ["groups"], auth: "admin-or-device", scopes: ["group:admin"], rateLimit: "write", params: groupParams, body: external_exports.object({ ttlSeconds: external_exports.number().int().min(60).max(86400).default(3600), role: GroupRole.exclude(["owner"]).default("member"), toProfileId: Uuid.optional() }), response: external_exports.object({ inviteCode: external_exports.string(), expiresAt: IsoDateTime, inviteId: Uuid, toProfileId: Uuid.nullable() }) }),
-  groupsInvitesList: defineRoute({ method: "GET", path: "/groups/:groupId/invites", operationId: "listInvites", summary: "Invites of the last 30 days, newest first (never the codes themselves)", tags: ["groups"], auth: "admin-or-device", scopes: ["group:admin"], params: groupParams, response: external_exports.object({ items: external_exports.array(InviteView) }) }),
-  groupsInviteWithdraw: defineRoute({ method: "DELETE", path: "/groups/:groupId/invites/:inviteId", operationId: "withdrawInvite", summary: "Withdraw an invite; its code stops working immediately", tags: ["groups"], auth: "admin-or-device", scopes: ["group:admin"], rateLimit: "write", params: groupParams.extend({ inviteId: Uuid }), response: Ok }),
-  groupsInvitePreview: defineRoute({ method: "GET", path: "/groups/invites/preview", operationId: "previewInvite", summary: "What an invite code is for, before joining (member count only, never the list)", tags: ["groups"], auth: "device", scopes: ["group:member"], rateLimit: "pairing", query: external_exports.object({ code: external_exports.string().min(4).max(40) }), response: InvitePreview }),
-  myInvitesList: defineRoute({ method: "GET", path: "/me/invites", operationId: "listMyInvites", summary: "Unanswered invites addressed to the profile of the caller", tags: ["groups"], auth: "device", scopes: ["group:member"], response: external_exports.object({ items: external_exports.array(MyInvite) }) }),
-  myInviteAccept: defineRoute({ method: "POST", path: "/me/invites/:inviteId/accept", operationId: "acceptMyInvite", summary: "Accept a directed invite (same effect as join)", tags: ["groups"], auth: "device", scopes: ["group:member"], rateLimit: "write", params: external_exports.object({ inviteId: Uuid }), response: GroupView }),
-  myInviteDecline: defineRoute({ method: "POST", path: "/me/invites/:inviteId/decline", operationId: "declineMyInvite", summary: "Decline a directed invite", tags: ["groups"], auth: "device", scopes: ["group:member"], rateLimit: "write", params: external_exports.object({ inviteId: Uuid }), response: Ok }),
-  groupsJoin: defineRoute({ method: "POST", path: "/groups/join", operationId: "joinGroup", summary: "Join with an invite code", tags: ["groups"], auth: "device", scopes: ["group:member"], rateLimit: "pairing", body: external_exports.object({ inviteCode: external_exports.string().min(4).max(40), displayName: external_exports.string().max(120).optional() }), response: GroupView }),
-  groupsLeave: defineRoute({ method: "POST", path: "/groups/:groupId/leave", operationId: "leaveGroup", summary: "Leave a group", tags: ["groups"], auth: "device", params: groupParams, response: Ok }),
-  groupsMemberRevoke: defineRoute({ method: "DELETE", path: "/groups/:groupId/members/:memberId", operationId: "revokeMember", summary: "Remove a member", tags: ["groups"], auth: "admin-or-device", scopes: ["group:admin"], params: groupParams.extend({ memberId: external_exports.string() }), response: Ok }),
-  groupsMemberRole: defineRoute({ method: "PATCH", path: "/groups/:groupId/members/:memberId", operationId: "setMemberRole", summary: "Change a member role or sharing flag", tags: ["groups"], auth: "admin-or-device", params: groupParams.extend({ memberId: external_exports.string() }), body: external_exports.object({ role: GroupRole.exclude(["owner"]).optional(), shareAggregate: external_exports.boolean().optional() }), response: GroupMemberView }),
-  groupsQueueGet: defineRoute({ method: "GET", path: "/groups/:groupId/queue", operationId: "getGroupQueue", summary: "Authoritative queue + playback", tags: ["groups"], auth: "admin-or-device", params: groupParams, response: external_exports.object({ queue: Queue, playback: GroupPlaybackState, serverTime: IsoDateTime }) }),
-  groupsRequest: defineRoute({ method: "POST", path: "/groups/:groupId/requests", operationId: "requestInGroup", summary: 'Queue a song by what it is called ("Artist - Title" or a link): the hub finds a playable copy and appends it, as a Discord /play would', tags: ["groups"], auth: "admin-or-device", scopes: ["group:member"], rateLimit: "write", params: groupParams, body: external_exports.object({ query: external_exports.string().trim().min(1).max(300), idempotencyKey: external_exports.string().min(1).max(120).optional() }), response: GroupRequestResult }),
-  groupsQueueCommand: defineRoute({ method: "POST", path: "/groups/:groupId/queue/commands", operationId: "groupQueueCommand", summary: "Revisioned, idempotent queue command", tags: ["groups"], auth: "admin-or-device", scopes: ["group:member"], rateLimit: "write", params: groupParams, body: external_exports.object({ idempotencyKey: external_exports.string().min(1).max(120), baseRevision: external_exports.number().int().nonnegative(), command: QueueCommand }), response: QueueCommandResult }),
-  groupsHistoryList: defineRoute({ method: "GET", path: "/groups/:groupId/history", operationId: "listGroupHistory", summary: "Group history (JSON)", tags: ["groups"], auth: "admin-or-device", params: groupParams, query: PagingQuery, response: Paged(GroupHistoryEntry) }),
-  groupsHistoryExportCsv: defineRoute({ method: "GET", path: "/groups/:groupId/history.csv", operationId: "exportGroupHistoryCsv", summary: "RFC-4180 CSV export (UTF-8, schema_version column)", tags: ["groups"], auth: "admin-or-device", params: groupParams, response: external_exports.string(), responseContentType: "text/csv; charset=utf-8" }),
-  groupsHistoryExportJson: defineRoute({ method: "GET", path: "/groups/:groupId/history.json", operationId: "exportGroupHistoryJson", summary: "Canonical JSON export", tags: ["groups"], auth: "admin-or-device", params: groupParams, response: external_exports.object({ schemaVersion: external_exports.number().int(), groupId: Uuid, exportedAt: IsoDateTime, entries: external_exports.array(GroupHistoryEntry) }) }),
-  groupsHistoryImport: defineRoute({ method: "POST", path: "/groups/:groupId/history/import", operationId: "importGroupHistory", summary: "Validate and import CSV/JSON history (dry run supported, idempotent by event_id)", tags: ["groups"], auth: "admin-or-device", scopes: ["group:admin"], rateLimit: "write", params: groupParams, query: external_exports.object({ dryRun: external_exports.coerce.boolean().default(false), format: external_exports.enum(["csv", "json"]).default("csv") }), body: external_exports.string().max(20 * 1024 * 1024), requestContentType: "text/plain", response: HistoryImportReport }),
-  groupsSync: defineRoute({ method: "GET", path: "/groups/:groupId/sync", operationId: "groupSyncInfo", summary: "Timeline and drift information", tags: ["groups"], auth: "admin-or-device", params: groupParams, response: external_exports.object({ serverTime: IsoDateTime, playback: GroupPlaybackState, members: external_exports.array(external_exports.object({ memberId: external_exports.string(), driftMs: external_exports.number().nullable(), dspLatencyMs: external_exports.number().nullable(), online: external_exports.boolean() })) }) }),
-  groupsAggregate: defineRoute({ method: "GET", path: "/groups/:groupId/aggregate", operationId: "groupAggregate", summary: "Opt-in aggregate taste overlap for a group", tags: ["groups", "recommendations"], auth: "admin-or-device", params: groupParams, response: GroupAggregateView }),
-  /* aggregate profiles + events + recommendations */
-  aggregatePut: defineRoute({ method: "PUT", path: "/aggregate-profiles/me", operationId: "putAggregateProfile", summary: "Share (opt-in) an aggregate taste vector; never raw history", tags: ["recommendations"], auth: "device", scopes: ["history:aggregate"], rateLimit: "write", body: AggregateTasteProfile, response: Ok }),
-  aggregateDelete: defineRoute({ method: "DELETE", path: "/aggregate-profiles/me", operationId: "deleteAggregateProfile", summary: "Revoke and delete shared aggregate", tags: ["recommendations"], auth: "device", response: Ok }),
-  aggregateGet: defineRoute({ method: "GET", path: "/aggregate-profiles/me", operationId: "getAggregateProfile", summary: "Preview what is shared", tags: ["recommendations"], auth: "device", response: external_exports.object({ profile: AggregateTasteProfile.nullable() }) }),
-  eventsIngest: defineRoute({ method: "POST", path: "/listening-events", operationId: "ingestListeningEvents", summary: "Opt-in listening events for hub-side personalization (scope history:events)", tags: ["recommendations"], auth: "device", scopes: ["history:events"], rateLimit: "write", body: external_exports.object({ events: external_exports.array(ListeningEvent).min(1).max(1e3) }), response: external_exports.object({ accepted: external_exports.number().int(), duplicates: external_exports.number().int() }) }),
-  recommendationsGet: defineRoute({ method: "GET", path: "/recommendations", operationId: "getRecommendations", summary: "Ranked, diversified recommendations for a mode", tags: ["recommendations"], auth: "device", query: external_exports.object({ mode: RecommendationMode.default("for-you"), contextId: external_exports.string().max(200).optional(), seeds: external_exports.string().max(2e3).optional().describe("Comma-separated canonical track/artist ids for similar mode"), limit: external_exports.coerce.number().int().min(1).max(100).default(30), exploration: external_exports.coerce.number().min(0).max(1).optional() }), response: external_exports.object({ mode: RecommendationMode, items: external_exports.array(Recommendation), generatedAt: IsoDateTime, fromCache: external_exports.boolean(), coverage: external_exports.object({ candidates: external_exports.number().int(), sources: external_exports.record(external_exports.string(), external_exports.number().int()), coldStart: external_exports.boolean() }) }) }),
-  recommendationsFeedback: defineRoute({ method: "POST", path: "/recommendations/:recommendationId/feedback", operationId: "recommendationFeedback", summary: "Like / Not for me / Less from this artist / Already know it", tags: ["recommendations"], auth: "device", rateLimit: "write", params: external_exports.object({ recommendationId: Uuid }), body: external_exports.object({ feedback: RecommendationFeedback }), response: Ok }),
-  recommendationsSeeds: defineRoute({ method: "POST", path: "/recommendations/seeds", operationId: "setRecommendationSeeds", summary: "Cold-start seeds (artists, genres, starter likes)", tags: ["recommendations"], auth: "device", rateLimit: "write", body: external_exports.object({ artists: external_exports.array(external_exports.string().max(200)).max(50).default([]), genres: external_exports.array(external_exports.string().max(60)).max(50).default([]), likedTrackIds: external_exports.array(external_exports.string().max(200)).max(50).default([]) }), response: Ok }),
-  recommendationsProfile: defineRoute({ method: "GET", path: "/recommendations/profile", operationId: "getTasteProfile", summary: "Inspectable taste profile (dimensions and contexts)", tags: ["recommendations"], auth: "device", response: TasteProfileView }),
-  recommendationsConfigGet: defineRoute({ method: "GET", path: "/recommendations/config", operationId: "getRecommendationConfig", summary: "Weights, decay and diversity configuration", tags: ["recommendations"], auth: "admin", response: external_exports.record(external_exports.string(), external_exports.unknown()) }),
-  recommendationsConfigPut: defineRoute({ method: "PUT", path: "/recommendations/config", operationId: "putRecommendationConfig", summary: "Update recommendation configuration", tags: ["recommendations"], auth: "admin", rateLimit: "write", body: external_exports.record(external_exports.string(), external_exports.unknown()), response: external_exports.record(external_exports.string(), external_exports.unknown()) }),
-  /* profiles */
-  profilesMe: defineRoute({ method: "GET", path: "/profiles/me", operationId: "getMyProfile", summary: "The profile of the caller", tags: ["profiles"], auth: "device", scopes: ["profile:read"], response: ProfileView }),
-  profilesMeUpdate: defineRoute({ method: "PATCH", path: "/profiles/me", operationId: "updateMyProfile", summary: "Set the username (409 when taken)", tags: ["profiles"], auth: "device", scopes: ["profile:write"], rateLimit: "write", body: external_exports.object({ displayName: ProfileName }), response: ProfileView }),
-  profilesAvailable: defineRoute({ method: "GET", path: "/profiles/available", operationId: "profileNameAvailable", summary: "Is this username free", tags: ["profiles"], auth: "device", scopes: ["profile:read"], query: external_exports.object({ name: external_exports.string().max(200) }), response: external_exports.object({ available: external_exports.boolean() }) }),
-  profilesAvatarPut: defineRoute({ method: "PUT", path: "/profiles/me/avatar", operationId: "putMyAvatar", summary: "Upload a picture (PNG, JPEG or WebP; at most 512 \xD7 512 and 1 MB); stored re-encoded", tags: ["profiles"], auth: "device", scopes: ["profile:write"], rateLimit: "write", requestContentType: "image/*", response: Ok }),
-  profilesAvatarDelete: defineRoute({ method: "DELETE", path: "/profiles/me/avatar", operationId: "deleteMyAvatar", summary: "Remove the picture", tags: ["profiles"], auth: "device", scopes: ["profile:write"], rateLimit: "write", response: Ok }),
-  profilesPlaylistPut: defineRoute({ method: "PUT", path: "/profiles/me/playlists/:playlistId", operationId: "putMyProfilePlaylist", summary: "Share a playlist as CSV (title,artist,album,seconds; at most 2 MB and 5,000 rows)", tags: ["profiles"], auth: "device", scopes: ["profile:write"], rateLimit: "write", params: external_exports.object({ playlistId: ProfilePlaylistId }), query: external_exports.object({ name: external_exports.string().trim().min(1).max(120) }), requestContentType: "text/csv", response: Ok }),
-  profilesPlaylistDelete: defineRoute({ method: "DELETE", path: "/profiles/me/playlists/:playlistId", operationId: "deleteMyProfilePlaylist", summary: "Stop sharing a playlist", tags: ["profiles"], auth: "device", scopes: ["profile:write"], rateLimit: "write", params: external_exports.object({ playlistId: ProfilePlaylistId }), response: Ok }),
-  profilesSearch: defineRoute({ method: "GET", path: "/profiles", operationId: "searchProfiles", summary: "People on this hub whose name contains q (never the caller)", tags: ["profiles"], auth: "device", scopes: ["profile:read"], rateLimit: "search", query: external_exports.object({ q: external_exports.string().max(80).default(""), limit: external_exports.coerce.number().int().min(1).max(20).default(10) }), response: external_exports.object({ items: external_exports.array(ProfileSummary) }) }),
-  profilesGet: defineRoute({ method: "GET", path: "/profiles/:id", operationId: "getProfile", summary: "A profile and its shared playlists", tags: ["profiles"], auth: "device", scopes: ["profile:read"], params: external_exports.object({ id: Uuid }), response: ProfileView }),
-  profilesAvatarGet: defineRoute({ method: "GET", path: "/profiles/:id/avatar", operationId: "getProfileAvatar", summary: "The picture (WebP)", tags: ["profiles"], auth: "device", scopes: ["profile:read"], params: external_exports.object({ id: Uuid }), response: external_exports.string(), responseContentType: "image/webp" }),
-  profilesPlaylistCsv: defineRoute({ method: "GET", path: "/profiles/:id/playlists/:playlistFile", operationId: "getProfilePlaylistCsv", summary: "A shared playlist, re-serialised as CSV (`:playlistFile` is `<playlistId>.csv`)", tags: ["profiles"], auth: "device", scopes: ["profile:read"], params: external_exports.object({ id: Uuid, playlistFile: external_exports.string().max(124).regex(/^[A-Za-z0-9._:-]+\.csv$/) }), response: external_exports.string(), responseContentType: "text/csv; charset=utf-8" }),
-  profilesAdminList: defineRoute({ method: "GET", path: "/admin/profiles", operationId: "adminListProfiles", summary: "Every profile, for moderation", tags: ["profiles"], auth: "admin", response: external_exports.object({ items: external_exports.array(ProfileAdminView) }) }),
-  profilesAdminRename: defineRoute({ method: "PATCH", path: "/admin/profiles/:id", operationId: "adminRenameProfile", summary: "Rename a profile (moderation)", tags: ["profiles"], auth: "admin", rateLimit: "write", params: external_exports.object({ id: Uuid }), body: external_exports.object({ displayName: ProfileName }), response: ProfileAdminView }),
-  profilesAdminAvatarDelete: defineRoute({ method: "DELETE", path: "/admin/profiles/:id/avatar", operationId: "adminRemoveProfileAvatar", summary: "Remove a profile picture (moderation)", tags: ["profiles"], auth: "admin", rateLimit: "write", params: external_exports.object({ id: Uuid }), response: Ok }),
-  /* downloads */
-  downloadsList: defineRoute({ method: "GET", path: "/downloads", operationId: "listDownloads", summary: "Download jobs", tags: ["downloads"], auth: "admin-or-device", response: external_exports.object({ items: external_exports.array(DownloadJob) }) }),
-  downloadsCreate: defineRoute({ method: "POST", path: "/downloads", operationId: "createDownload", summary: "Create an authorized download job (capability-gated). A playlist, set or album link is refused here: use POST /downloads/batch", tags: ["downloads"], auth: "admin-or-device", scopes: ["downloads:request"], rateLimit: "write", body: external_exports.object({ source: DownloadSource.omit({ batch: true }), authorization: DownloadAuthorizationInput, target: DownloadTargetInput }), response: DownloadJob, responseStatus: 201 }),
-  downloadsCreateBatch: defineRoute({ method: "POST", path: "/downloads/batch", operationId: "createDownloadBatch", summary: `A link through the external media tool: one job per entry of a playlist, set or album (at most ${DOWNLOAD_BATCH_CAP}, duplicates skipped), or one job for a single track. One rights basis covers every entry.`, tags: ["downloads"], auth: "admin-or-device", scopes: ["downloads:request"], rateLimit: "write", body: external_exports.object({ url: external_exports.string().url().max(2048), authorization: DownloadAuthorizationInput, target: DownloadTargetInput }), response: DownloadBatchResult, responseStatus: 201 }),
-  downloadsAction: defineRoute({ method: "POST", path: "/downloads/:jobId/:action", operationId: "downloadAction", summary: "cancel | pause | resume | retry", tags: ["downloads"], auth: "admin-or-device", params: external_exports.object({ jobId: Uuid, action: external_exports.enum(["cancel", "pause", "resume", "retry"]) }), response: DownloadJob }),
-  downloadsFormats: defineRoute({ method: "GET", path: "/downloads/formats", operationId: "downloadFormats", summary: "Output formats available from the bundled FFmpeg build", tags: ["downloads"], auth: "admin-or-device", setupRequired: false, response: external_exports.object({ formats: external_exports.array(FormatAvailability), ffmpeg: external_exports.object({ available: external_exports.boolean(), version: external_exports.string().nullable(), encoders: external_exports.array(external_exports.string()) }) }) }),
-  downloadsStorage: defineRoute({ method: "GET", path: "/downloads/storage", operationId: "downloadStorage", summary: "Storage and cleanup state", tags: ["downloads"], auth: "admin", response: external_exports.object({ dataDir: external_exports.string(), freeBytes: external_exports.number().int().nullable(), totalBytes: external_exports.number().int().nullable(), usedByDownloadsBytes: external_exports.number().int(), partialFiles: external_exports.number().int(), cleanupPolicy: external_exports.object({ keepFailedDays: external_exports.number().int(), keepPartialHours: external_exports.number().int() }), directories: external_exports.array(external_exports.object({ id: external_exports.string(), name: external_exports.string(), relativePath: external_exports.string() })) }) }),
-  /* hub-hosted library */
-  libraryTracks: defineRoute({ method: "GET", path: "/library/tracks", operationId: "listLibraryTracks", summary: "Hub-hosted and companion-exposed tracks", tags: ["library"], auth: "admin-or-device", scopes: ["library:read"], query: PagingQuery.extend({ q: external_exports.string().max(200).optional(), source: external_exports.enum(["hub", "companion", "all"]).default("all") }), response: Paged(Track) }),
-  libraryRoots: defineRoute({ method: "GET", path: "/library/roots", operationId: "listLibraryRoots", summary: "Hub library directories under /data", tags: ["library"], auth: "admin", response: external_exports.object({ items: external_exports.array(LibraryRoot) }) }),
-  libraryRootAdd: defineRoute({ method: "POST", path: "/library/roots", operationId: "addLibraryRoot", summary: "Register a directory inside the mounted data volume", tags: ["library"], auth: "admin", rateLimit: "write", body: external_exports.object({ relativePath: external_exports.string().min(1).max(500), displayName: external_exports.string().min(1).max(200) }), response: LibraryRoot, responseStatus: 201 }),
-  libraryRootRemove: defineRoute({ method: "DELETE", path: "/library/roots/:rootId", operationId: "removeLibraryRoot", summary: "Remove a root without deleting files", tags: ["library"], auth: "admin", params: external_exports.object({ rootId: Uuid }), response: Ok }),
-  libraryScan: defineRoute({ method: "POST", path: "/library/scan", operationId: "scanLibrary", summary: "Rescan hub roots", tags: ["library"], auth: "admin", rateLimit: "write", response: external_exports.object({ jobId: Uuid, roots: external_exports.number().int() }) }),
-  libraryScanRoot: defineRoute({ method: "POST", path: "/library/roots/:rootId/scan", operationId: "scanLibraryRoot", summary: "Rescan one hub root", tags: ["library"], auth: "admin", rateLimit: "write", params: external_exports.object({ rootId: Uuid }), response: external_exports.object({ jobId: Uuid, roots: external_exports.number().int() }) }),
-  libraryStream: defineRoute({ method: "GET", path: "/library/stream/:trackId", operationId: "streamTrack", summary: "Range-capable audio stream of an authorized hub track (bearer credential, admin session, or a `sig` from POST /library/stream-urls)", tags: ["library"], auth: "admin-or-device", scopes: ["library:read"], params: external_exports.object({ trackId: Uuid }), response: external_exports.unknown(), responseContentType: "audio/*" }),
-  libraryStreamUrls: defineRoute({ method: "POST", path: "/library/stream-urls", operationId: "libraryStreamUrls", summary: "Short-lived signed stream URLs for media elements, which cannot send a bearer credential", tags: ["library"], auth: "device", scopes: ["library:read"], body: external_exports.object({ trackIds: external_exports.array(Uuid).min(1).max(50) }), response: external_exports.object({ items: external_exports.array(external_exports.object({ trackId: Uuid, url: external_exports.string() })), expiresAt: IsoDateTime }) }),
-  libraryArtwork: defineRoute({ method: "GET", path: "/library/artwork/:artworkId", operationId: "getArtwork", summary: "Artwork bytes", tags: ["library"], auth: "admin-or-device", params: external_exports.object({ artworkId: external_exports.string().max(200) }), response: external_exports.unknown(), responseContentType: "image/*" }),
-  /* companion sync + files + transfers */
-  syncManifest: defineRoute({ method: "POST", path: "/sync/manifest", operationId: "exchangeManifest", summary: "Manifest exchange to decide which collections need deltas", tags: ["sync"], auth: "device", scopes: ["library:share"], rateLimit: "write", body: SyncManifest, response: external_exports.object({ serverManifest: SyncManifest, needed: external_exports.array(external_exports.string()) }) }),
-  syncDelta: defineRoute({ method: "POST", path: "/sync/delta", operationId: "exchangeDelta", summary: "Idempotent delta exchange with tombstones and conflict resolution", tags: ["sync"], auth: "device", scopes: ["library:share"], rateLimit: "write", body: SyncDeltaRequest, response: SyncDeltaResponse }),
-  syncStatus: defineRoute({ method: "GET", path: "/sync/status", operationId: "syncStatus", summary: "Sync status for the calling device", tags: ["sync"], auth: "device", response: SyncStatus }),
-  filesHead: defineRoute({ method: "HEAD", path: "/files/:contentHash", operationId: "headFile", summary: "Does the hub hold this content hash (and how many bytes)?", tags: ["files"], auth: "device", scopes: ["transfers:receive"], params: external_exports.object({ contentHash: external_exports.string().regex(/^[a-f0-9]{64}$/) }), response: external_exports.unknown() }),
-  filesPut: defineRoute({ method: "PUT", path: "/files/:contentHash", operationId: "putFileChunk", summary: "Upload a chunk at an offset; final chunk verifies the checksum and renames atomically", tags: ["files"], auth: "device", scopes: ["transfers:receive"], params: external_exports.object({ contentHash: external_exports.string().regex(/^[a-f0-9]{64}$/) }), query: external_exports.object({ offset: external_exports.coerce.number().int().nonnegative(), total: external_exports.coerce.number().int().positive(), trackId: Uuid.optional() }), body: external_exports.unknown(), requestContentType: "application/octet-stream", response: external_exports.object({ receivedBytes: external_exports.number().int(), complete: external_exports.boolean(), verified: external_exports.boolean() }) }),
-  filesGet: defineRoute({ method: "GET", path: "/files/:contentHash", operationId: "getFile", summary: "Download authorized bytes (range capable)", tags: ["files"], auth: "device", scopes: ["transfers:receive"], params: external_exports.object({ contentHash: external_exports.string().regex(/^[a-f0-9]{64}$/) }), response: external_exports.unknown(), responseContentType: "application/octet-stream" }),
-  transfersList: defineRoute({ method: "GET", path: "/transfers", operationId: "listTransfers", summary: "Transfer jobs involving the caller", tags: ["files"], auth: "admin-or-device", response: external_exports.object({ items: external_exports.array(TransferJob) }) }),
-  transfersCreate: defineRoute({ method: "POST", path: "/transfers", operationId: "createTransfer", summary: "Schedule a device-to-device transfer through the hub", tags: ["files"], auth: "device", scopes: ["transfers:receive"], rateLimit: "write", body: external_exports.object({ toDeviceId: Uuid, contentHash: external_exports.string().regex(/^[a-f0-9]{64}$/), sizeBytes: external_exports.number().int().nonnegative(), trackId: Uuid.optional(), policy: DownloadDestination.default("both") }), response: TransferJob, responseStatus: 201 }),
-  transfersAction: defineRoute({ method: "POST", path: "/transfers/:jobId/:action", operationId: "transferAction", summary: "cancel | pause | resume | retry", tags: ["files"], auth: "admin-or-device", params: external_exports.object({ jobId: Uuid, action: external_exports.enum(["cancel", "pause", "resume", "retry"]) }), response: TransferJob }),
-  /* metrics */
-  metricsOverview: defineRoute({ method: "GET", path: "/metrics/overview", operationId: "metricsOverview", summary: "Operational overview", tags: ["metrics"], auth: "admin", setupRequired: false, response: OverviewMetrics }),
-  metricsConnections: defineRoute({ method: "GET", path: "/metrics/connections", operationId: "metricsConnections", summary: "Active and recent connections", tags: ["metrics"], auth: "admin", response: external_exports.object({ active: external_exports.array(ConnectionView), recent: external_exports.array(ConnectionView), counters: external_exports.record(external_exports.string(), external_exports.number()) }) }),
-  metricsRaw: defineRoute({ method: "GET", path: "/metrics/raw", operationId: "metricsRaw", summary: "Counters and histograms (JSON)", tags: ["metrics"], auth: "admin", response: external_exports.object({ counters: external_exports.record(external_exports.string(), external_exports.number()), histograms: external_exports.record(external_exports.string(), external_exports.object({ count: external_exports.number(), sum: external_exports.number(), p50: external_exports.number().nullable(), p95: external_exports.number().nullable(), p99: external_exports.number().nullable(), max: external_exports.number().nullable() })), generatedAt: IsoDateTime }) }),
-  /* discord */
-  discordConfigGet: defineRoute({ method: "GET", path: "/discord/config", operationId: "getDiscordConfig", summary: "Bot configuration (token masked)", tags: ["discord"], auth: "admin", response: DiscordConfiguration }),
-  discordConfigPut: defineRoute({ method: "PUT", path: "/discord/config", operationId: "putDiscordConfig", summary: "Update bot configuration", tags: ["discord"], auth: "admin", rateLimit: "write", body: DiscordConfiguration.omit({ id: true, updatedAt: true, tokenSource: true, tokenLast4: true }).partial(), response: DiscordConfiguration }),
-  discordTokenSet: defineRoute({ method: "POST", path: "/discord/token", operationId: "setDiscordToken", summary: "Validate and store the bot token encrypted at rest (never returned)", tags: ["discord"], auth: "admin", rateLimit: "write", body: external_exports.object({ token: external_exports.string().min(20).max(200) }), response: external_exports.object({ valid: external_exports.boolean(), tokenLast4: external_exports.string(), applicationId: external_exports.string().nullable(), botUsername: external_exports.string().nullable(), message: external_exports.string() }) }),
-  discordTokenClear: defineRoute({ method: "DELETE", path: "/discord/token", operationId: "clearDiscordToken", summary: "Remove the stored token", tags: ["discord"], auth: "admin", response: Ok }),
-  discordAction: defineRoute({ method: "POST", path: "/discord/actions/:action", operationId: "discordAction", summary: "start | stop | reconnect | test | register-commands", tags: ["discord"], auth: "admin", rateLimit: "write", params: external_exports.object({ action: external_exports.enum(["start", "stop", "reconnect", "test", "register-commands"]) }), response: DiscordStatus }),
-  discordStatus: defineRoute({ method: "GET", path: "/discord/status", operationId: "discordStatus", summary: "Gateway/voice/command status", tags: ["discord"], auth: "admin", setupRequired: false, response: DiscordStatus }),
-  discordInviteUrl: defineRoute({ method: "GET", path: "/discord/invite-url", operationId: "discordInviteUrl", summary: "Minimal-permission OAuth invite URL", tags: ["discord"], auth: "admin", response: external_exports.object({ url: external_exports.string().url().nullable(), permissions: external_exports.string(), scopes: external_exports.array(external_exports.string()), reason: external_exports.string().nullable() }) }),
-  discordTemplatesGet: defineRoute({ method: "GET", path: "/discord/templates", operationId: "getDiscordTemplates", summary: "Response templates (export)", tags: ["discord"], auth: "admin", response: DiscordTemplates }),
-  discordTemplatesPut: defineRoute({ method: "PUT", path: "/discord/templates", operationId: "putDiscordTemplates", summary: "Validate and save templates (import)", tags: ["discord"], auth: "admin", rateLimit: "write", body: DiscordTemplates, response: DiscordTemplates }),
-  discordTemplatesPreview: defineRoute({ method: "POST", path: "/discord/templates/preview", operationId: "previewDiscordTemplate", summary: "Render a template with sample variables", tags: ["discord"], auth: "admin", body: external_exports.object({ key: external_exports.enum(DISCORD_TEMPLATE_KEYS), template: DiscordTemplate, sample: external_exports.record(external_exports.string(), external_exports.string()).optional() }), response: external_exports.object({ content: external_exports.string(), embedTitle: external_exports.string().nullable(), embedDescription: external_exports.string().nullable(), warnings: external_exports.array(external_exports.string()), errors: external_exports.array(external_exports.string()), variablesUsed: external_exports.array(external_exports.string()) }) }),
-  discordTemplatesReset: defineRoute({ method: "POST", path: "/discord/templates/reset", operationId: "resetDiscordTemplates", summary: "Reset to defaults", tags: ["discord"], auth: "admin", response: DiscordTemplates }),
-  discordCommandTest: defineRoute({ method: "POST", path: "/discord/commands/test", operationId: "testDiscordCommand", summary: "Run a command through the shared command service without Discord (fixture testing)", tags: ["discord"], auth: "admin", body: external_exports.object({ command: external_exports.string().min(1).max(40), args: external_exports.string().max(500).default(""), guildId: external_exports.string(), channelId: external_exports.string(), userId: external_exports.string(), roleIds: external_exports.array(external_exports.string()).default([]), transport: external_exports.enum(["slash", "prefix"]).default("slash") }), response: external_exports.object({ ok: external_exports.boolean(), templateKey: external_exports.string(), content: external_exports.string(), embedTitle: external_exports.string().nullable(), embedDescription: external_exports.string().nullable(), ephemeral: external_exports.boolean() }) }),
-  /* Live TV kept for players that cannot reach the companion's own helper */
-  liveTvGet: defineRoute({ method: "GET", path: "/live-tv", operationId: "getLiveTv", summary: "Channels and now/next a paired companion keeps on the hub", tags: ["live-tv"], auth: "admin-or-device", scopes: ["library:read"], response: HubLiveTv }),
-  liveTvPut: defineRoute({ method: "PUT", path: "/live-tv", operationId: "putLiveTv", summary: "A paired companion replaces the hub copy of its Live TV (http(s) addresses only, at most 50,000 channels)", tags: ["live-tv"], auth: "device", scopes: ["library:share"], rateLimit: "write", body: HubLiveTvUpload, response: HubLiveTvSummary }),
-  liveTvDelete: defineRoute({ method: "DELETE", path: "/live-tv", operationId: "deleteLiveTv", summary: "Remove the hub copy of Live TV (the admin, or the companion that sent it)", tags: ["live-tv"], auth: "admin-or-device", scopes: ["library:share"], response: Ok }),
-  liveTvSummary: defineRoute({ method: "GET", path: "/live-tv/summary", operationId: "getLiveTvSummary", summary: "Where the hub copy of Live TV came from, how many channels and when", tags: ["live-tv"], auth: "admin", response: HubLiveTvSummary }),
-  /* network, logs, diagnostics, backup, updates, releases */
-  networkGet: defineRoute({ method: "GET", path: "/network", operationId: "getNetwork", summary: "Bind mode and remote access configuration", tags: ["network"], auth: "admin", setupRequired: false, response: NetworkConfig }),
-  networkPut: defineRoute({ method: "PUT", path: "/network", operationId: "putNetwork", summary: "Change bind mode / public endpoint / trusted proxies / IP logging (setup must be complete)", tags: ["network"], auth: "admin", rateLimit: "write", body: NetworkConfig.omit({ restartRequired: true, warnings: true, port: true, bindAddress: true }).partial(), response: NetworkConfig }),
-  logsList: defineRoute({ method: "GET", path: "/logs", operationId: "listLogs", summary: "Recent structured log lines (redacted)", tags: ["diagnostics"], auth: "admin", query: external_exports.object({ level: external_exports.enum(["debug", "info", "warn", "error"]).default("info"), limit: external_exports.coerce.number().int().min(1).max(2e3).default(200), since: IsoDateTime.optional() }), response: external_exports.object({ items: external_exports.array(external_exports.object({ time: IsoDateTime, level: external_exports.string(), msg: external_exports.string(), correlationId: external_exports.string().nullable(), module: external_exports.string().nullable(), data: external_exports.record(external_exports.string(), external_exports.unknown()) })) }) }),
-  diagnosticsBundle: defineRoute({ method: "GET", path: "/diagnostics/bundle", operationId: "diagnosticsBundle", summary: "Redacted diagnostics bundle (no tokens, full IPs, raw history, audio or user paths)", tags: ["diagnostics"], auth: "admin", response: external_exports.object({ schemaVersion: external_exports.number().int(), generatedAt: IsoDateTime, redactions: external_exports.array(external_exports.string()), sections: external_exports.record(external_exports.string(), external_exports.unknown()) }) }),
-  backupCreate: defineRoute({ method: "POST", path: "/backup", operationId: "createBackup", summary: "Consistent SQLite backup into the data volume", tags: ["backup"], auth: "admin", rateLimit: "write", response: external_exports.object({ id: external_exports.string(), createdAt: IsoDateTime, sizeBytes: external_exports.number().int(), relativePath: external_exports.string() }), responseStatus: 201 }),
-  backupSpace: defineRoute({ method: "GET", path: "/backup/space", operationId: "backupSpace", summary: "Room at the backup location and the size of the newest archive", tags: ["backup"], auth: "admin-or-device", scopes: ["backup:read"], response: BackupSpace }),
-  backupList: defineRoute({ method: "GET", path: "/backup", operationId: "listBackups", summary: "Backups on the data volume", tags: ["backup"], auth: "admin", response: external_exports.object({ items: external_exports.array(external_exports.object({ id: external_exports.string(), createdAt: IsoDateTime, sizeBytes: external_exports.number().int(), relativePath: external_exports.string() })) }) }),
-  backupRestore: defineRoute({ method: "POST", path: "/backup/:backupId/restore", operationId: "restoreBackup", summary: "Restore (a safety backup is taken first; restart required)", tags: ["backup"], auth: "admin", rateLimit: "write", params: external_exports.object({ backupId: external_exports.string() }), body: external_exports.object({ confirm: external_exports.literal(true) }), response: external_exports.object({ ok: external_exports.literal(true), safetyBackupId: external_exports.string(), restartRequired: external_exports.literal(true) }) }),
-  backupDownload: defineRoute({ method: "GET", path: "/backup/:backupId/download", operationId: "downloadBackup", summary: "Download one backup archive the hub lists", tags: ["backup"], auth: "admin", params: external_exports.object({ backupId: external_exports.string().min(1).max(80) }), response: external_exports.unknown(), responseContentType: "application/vnd.sqlite3" }),
-  backupSettingsGet: defineRoute({ method: "GET", path: "/backup/settings", operationId: "getBackupSettings", summary: "Where backups go, what they hold, when they run and how many are kept", tags: ["backup"], auth: "admin", response: BackupSettingsView }),
-  backupSettingsPut: defineRoute({ method: "PUT", path: "/backup/settings", operationId: "putBackupSettings", summary: "Change the backup location (inside the data volume), parts, schedule and how many to keep", tags: ["backup"], auth: "admin", rateLimit: "write", body: BackupSettings.partial(), response: BackupSettingsView }),
-  exportAll: defineRoute({ method: "GET", path: "/export", operationId: "exportAll", summary: "JSON export of groups, history, playlists, presets, devices (no secrets)", tags: ["backup"], auth: "admin", response: external_exports.object({ schemaVersion: external_exports.number().int(), exportedAt: IsoDateTime, data: external_exports.record(external_exports.string(), external_exports.unknown()) }) }),
-  importAll: defineRoute({ method: "POST", path: "/import", operationId: "importAll", summary: "Validate and import a JSON export (dry run supported)", tags: ["backup"], auth: "admin", rateLimit: "write", query: external_exports.object({ dryRun: external_exports.coerce.boolean().default(false) }), body: external_exports.object({ schemaVersion: external_exports.number().int(), data: external_exports.record(external_exports.string(), external_exports.unknown()) }), response: external_exports.object({ dryRun: external_exports.boolean(), applied: external_exports.record(external_exports.string(), external_exports.number().int()), errors: external_exports.array(external_exports.string()) }) }),
-  updatesGet: defineRoute({ method: "GET", path: "/updates", operationId: "getUpdates", summary: "Version compatibility matrix", tags: ["updates"], auth: "admin", setupRequired: false, response: external_exports.object({ currentVersion: external_exports.string(), contractsVersion: external_exports.string(), protocolVersion: external_exports.number().int(), minSupportedProtocolVersion: external_exports.number().int(), migrationVersion: external_exports.number().int(), compatibility: external_exports.array(external_exports.object({ product: external_exports.string(), minVersion: external_exports.string(), protocolVersion: external_exports.number().int() })), companionRelease: ReleaseMetadata.nullable() }) }),
-  releasesWindowsLatest: defineRoute({ method: "GET", path: "/releases/windows-companion/latest", operationId: "getWindowsCompanionRelease", summary: "Release metadata consumed by the PWA download link (404 when no release is configured)", tags: ["updates"], auth: "none", setupRequired: false, response: ReleaseMetadata }),
-  releasesWindowsPut: defineRoute({ method: "PUT", path: "/releases/windows-companion/latest", operationId: "putWindowsCompanionRelease", summary: "Admin configures the release feed URL or metadata", tags: ["updates"], auth: "admin", rateLimit: "write", body: external_exports.object({ feedUrl: external_exports.string().url().nullable().optional(), metadata: ReleaseMetadata.nullable().optional() }), response: external_exports.object({ feedUrl: external_exports.string().url().nullable(), metadata: ReleaseMetadata.nullable(), lastFetchedAt: IsoDateTime.nullable(), lastError: external_exports.string().nullable() }) }),
-  /* shareable links (hub-served; revocable; token hashed at rest) */
-  sharesCreate: defineRoute({ method: "POST", path: "/shares", operationId: "createShare", summary: "Create a shareable link for a track, album, playlist or library", tags: ["shares"], auth: "admin-or-device", scopes: ["shares:create"], rateLimit: "write", body: external_exports.object({
-    kind: ShareKind,
-    targetId: external_exports.string().min(1).max(200),
-    title: external_exports.string().max(300).optional(),
-    allowStream: external_exports.boolean().default(true),
-    allowDownload: external_exports.boolean().default(false),
-    expiresInSeconds: external_exports.number().int().min(60).max(365 * 86400).nullable().default(null),
-    maxAccesses: external_exports.number().int().positive().nullable().default(null),
-    /** For library/playlist shares the creator uploads the item list (the hub cannot see browser-local libraries otherwise). */
-    items: external_exports.array(external_exports.object({ trackId: Uuid, title: external_exports.string().max(300), artistName: external_exports.string().max(300), albumName: external_exports.string().max(300).nullable().default(null), durationMs: external_exports.number().int().nullable().default(null), contentHash: external_exports.string().regex(/^[a-f0-9]{64}$/).nullable().default(null), openAtSourceUrl: external_exports.string().url().nullable().default(null) })).max(5e3).optional()
-  }), response: external_exports.object({ share: ShareLinkView, token: external_exports.string().describe("Returned exactly once") }), responseStatus: 201 }),
-  sharesSources: defineRoute({ method: "GET", path: "/shares/sources", operationId: "listShareSources", summary: "Hub playlists and albums the admin window can make a link to", tags: ["shares"], auth: "admin", response: ShareSources }),
-  sharesList: defineRoute({ method: "GET", path: "/shares", operationId: "listShares", summary: "Links created by the caller (admin sees all)", tags: ["shares"], auth: "admin-or-device", response: external_exports.object({ items: external_exports.array(ShareLinkView) }) }),
-  sharesRevoke: defineRoute({ method: "DELETE", path: "/shares/:shareId", operationId: "revokeShare", summary: "Revoke a link", tags: ["shares"], auth: "admin-or-device", params: external_exports.object({ shareId: Uuid }), response: Ok }),
-  shareResolve: defineRoute({ method: "GET", path: "/shares/resolve/:token", operationId: "resolveShare", summary: "Public: metadata for a shared link (rate limited; counts an access)", tags: ["shares"], auth: "none", setupRequired: false, rateLimit: "search", params: external_exports.object({ token: external_exports.string().min(16).max(64) }), response: SharePayload }),
-  shareStream: defineRoute({ method: "GET", path: "/shares/stream/:token/:trackId", operationId: "streamShared", summary: "Public: range-capable stream of a shared hub-hosted track when allowStream is set", tags: ["shares"], auth: "none", setupRequired: false, rateLimit: "search", params: external_exports.object({ token: external_exports.string().min(16).max(64), trackId: Uuid }), response: external_exports.unknown(), responseContentType: "audio/*" }),
-  /**
-   * Artwork for a shared item, reachable by anyone holding the link.
-   *
-   * The share page cannot use `/library/artwork/:id`: that route is `admin-or-device`, so every
-   * image on a public page 401'd and every visitor saw a broken thumbnail. This one is scoped to
-   * the share — the id must belong to an item in it — and deliberately does not count an access,
-   * because a page with eight covers on it would otherwise burn eight of a link's allowance.
-   */
-  shareArtwork: defineRoute({ method: "GET", path: "/s/:token/artwork/:artworkId", absolute: true, operationId: "shareArtwork", summary: "Public: artwork bytes for an item in a shared link", tags: ["shares"], auth: "none", setupRequired: false, rateLimit: "default", params: external_exports.object({ token: external_exports.string().min(16).max(64), artworkId: external_exports.string().max(200) }), response: external_exports.unknown(), responseContentType: "image/*" }),
-  sharePage: defineRoute({ method: "GET", path: "/s/:token", absolute: true, operationId: "sharePage", summary: "Public: HTML share page (Aqua-styled) with player and open-at-source links", tags: ["shares"], auth: "none", setupRequired: false, rateLimit: "search", params: external_exports.object({ token: external_exports.string().min(16).max(64) }), response: external_exports.string(), responseContentType: "text/html" }),
-  /* listening mode helpers used by admin GUI */
-  groupNowPlayingAdmin: defineRoute({ method: "GET", path: "/groups/:groupId/now-playing", operationId: "groupNowPlaying", summary: "Now playing summary for admin views and Discord embeds", tags: ["groups"], auth: "admin-or-device", params: groupParams, response: external_exports.object({ mode: ListeningMode, groupId: Uuid, title: external_exports.string().nullable(), artistName: external_exports.string().nullable(), albumName: external_exports.string().nullable(), artworkUrl: external_exports.string().nullable(), source: ProviderId.nullable(), canonicalUrl: external_exports.string().nullable(), durationMs: external_exports.number().int().nullable(), positionMs: external_exports.number().int(), requester: external_exports.string().nullable(), syncGrade: external_exports.string(), warning: external_exports.string().nullable(), serverTime: IsoDateTime }) })
-};
-var REALTIME_PATH = `${API_PREFIX}/realtime`;
 
 // src/app.ts
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
@@ -22575,8 +21622,8 @@ function readEntry(source2, entry) {
   else if (entry.method === 8) {
     try {
       data = inflateRawSync(raw, { maxOutputLength: Math.max(1, entry.uncompressedSize) });
-    } catch (error61) {
-      throw new ZipError(`${entry.name} could not be inflated: ${error61 instanceof Error ? error61.message : String(error61)}`);
+    } catch (error62) {
+      throw new ZipError(`${entry.name} could not be inflated: ${error62 instanceof Error ? error62.message : String(error62)}`);
     }
   } else throw new ZipError(`${entry.name} uses compression method ${entry.method}, which this reader does not handle.`);
   if (data.length !== entry.uncompressedSize) throw new ZipError(`${entry.name} unpacked to the wrong size.`);
@@ -22721,13 +21768,13 @@ async function installTool(id, options) {
     for (const file2 of [...staged.filter((f) => f !== main2), main2]) {
       try {
         await renameWithRetry(file2.from, join5(options.toolsDir, file2.name));
-      } catch (error61) {
-        throw new Refusal(describeWriteError(id, error61));
+      } catch (error62) {
+        throw new Refusal(describeWriteError(id, error62));
       }
     }
     return { installed: true, version: version2, reason: null, tag, verified: { asset: asset.name, sha256: expected } };
-  } catch (error61) {
-    return { installed: false, version: null, reason: explain(error61, id, options.signal, timeout, limitMs), tag };
+  } catch (error62) {
+    return { installed: false, version: null, reason: explain(error62, id, options.signal, timeout, limitMs), tag };
   } finally {
     if (staging) rmSync(staging, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
   }
@@ -22787,24 +21834,24 @@ async function renameWithRetry(from, to, attempts = 4) {
     try {
       renameSync(from, to);
       return;
-    } catch (error61) {
-      const code = error61.code ?? "";
-      if (i >= attempts || !["EBUSY", "EPERM", "EACCES"].includes(code)) throw error61;
+    } catch (error62) {
+      const code = error62.code ?? "";
+      if (i >= attempts || !["EBUSY", "EPERM", "EACCES"].includes(code)) throw error62;
       await new Promise((resolve3) => setTimeout(resolve3, 250 * i));
     }
   }
 }
-function describeWriteError(id, error61) {
-  const code = error61?.code ?? "";
+function describeWriteError(id, error62) {
+  const code = error62?.code ?? "";
   if (["EBUSY", "EPERM", "EACCES"].includes(code)) return `The existing ${id} is in use and could not be replaced. Wait for running downloads to finish and try again.`;
-  return `The verified ${id} could not be saved: ${error61 instanceof Error ? error61.message : String(error61)}`;
+  return `The verified ${id} could not be saved: ${error62 instanceof Error ? error62.message : String(error62)}`;
 }
-function explain(error61, id, outer, timeout, limitMs) {
-  if (error61 instanceof Refusal) return error61.message;
-  if (error61 instanceof ZipError) return `The FFmpeg archive could not be unpacked: ${error61.message}`;
+function explain(error62, id, outer, timeout, limitMs) {
+  if (error62 instanceof Refusal) return error62.message;
+  if (error62 instanceof ZipError) return `The FFmpeg archive could not be unpacked: ${error62.message}`;
   if (timeout.aborted) return `Setting up ${id} took longer than ${Math.round(limitMs / 6e4)} minutes and was stopped. It will be tried again.`;
   if (outer?.aborted) return `Setting up ${id} was cancelled.`;
-  return `The download could not be completed: ${error61 instanceof Error ? error61.message : String(error61)}`;
+  return `The download could not be completed: ${error62 instanceof Error ? error62.message : String(error62)}`;
 }
 function isBinEntry(entryName, file2) {
   const parts = entryName.split(/[\\/]/);
@@ -22854,9 +21901,9 @@ function cachedResolver(options, ttlMs = 3e4, now = Date.now) {
           }
           return value;
         },
-        (error61) => {
+        (error62) => {
           if (mine === generation) pending = null;
-          throw error61;
+          throw error62;
         }
       );
       return pending;
@@ -23004,8 +22051,8 @@ var Jobs = class {
   remove(path) {
     try {
       rmSync2(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    } catch (error61) {
-      this.options.log?.(`could not remove a job directory: ${error61.code ?? "error"}`);
+    } catch (error62) {
+      this.options.log?.(`could not remove a job directory: ${error62.code ?? "error"}`);
     }
   }
   /** How many may run now: the caller's choice, kept between one and four. */
@@ -23026,8 +22073,8 @@ var Jobs = class {
   async runOne(record2) {
     try {
       await this.run(record2);
-    } catch (error61) {
-      if (!record2.cancelled) this.finish(record2, { state: "failed", error: redactPaths(error61 instanceof Error ? error61.message : String(error61), record2).slice(0, 600) });
+    } catch (error62) {
+      if (!record2.cancelled) this.finish(record2, { state: "failed", error: redactPaths(error62 instanceof Error ? error62.message : String(error62), record2).slice(0, 600) });
     } finally {
       this.active.delete(record2.job.id);
       void this.pump();
@@ -23066,8 +22113,8 @@ var Jobs = class {
       });
       try {
         this.options.onFinished(record2.job, done);
-      } catch (error61) {
-        this.options.log?.(`after a download: ${error61 instanceof Error ? error61.message : String(error61)}`);
+      } catch (error62) {
+        this.options.log?.(`after a download: ${error62 instanceof Error ? error62.message : String(error62)}`);
       }
     }
   }
@@ -23078,10 +22125,10 @@ var Jobs = class {
   spawnTool(record2, command, argv, env, onStdout) {
     const spawnImpl = this.options.spawnImpl ?? spawn;
     return new Promise((resolve3, reject) => {
-      let settle = () => {
+      let settle2 = () => {
       };
       const closed = new Promise((done) => {
-        settle = done;
+        settle2 = done;
       });
       const child = spawnImpl(command, argv, { cwd: record2.directory, stdio: ["ignore", "pipe", "pipe"], env, shell: false, windowsHide: true, detached: process.platform !== "win32" });
       const timer = setTimeout(() => killTree(child), this.options.timeoutMs);
@@ -23095,16 +22142,16 @@ var Jobs = class {
       });
       child.stderr?.on("error", () => {
       });
-      child.on("error", (error61) => {
+      child.on("error", (error62) => {
         clearTimeout(timer);
         record2.running = null;
-        settle();
-        reject(new Error(`${record2.job.tool} could not be started: ${error61.message}`));
+        settle2();
+        reject(new Error(`${record2.job.tool} could not be started: ${error62.message}`));
       });
       child.on("close", (code) => {
         clearTimeout(timer);
         record2.running = null;
-        settle();
+        settle2();
         if (code === 0) resolve3();
         else reject(new Error(lastMeaningfulLine(stderr) ?? `${record2.job.tool} exited with code ${code ?? "unknown"}.`));
       });
@@ -23121,7 +22168,7 @@ var Jobs = class {
     const chunks = [];
     let size = 0;
     let overflow = false;
-    let failure = null;
+    let failure2 = null;
     await this.spawnTool(record2, command, [...prefix, ...ytDlpInfoArgs(record2.job)], env, (chunk) => {
       if (overflow) return;
       size += chunk.length;
@@ -23131,13 +22178,13 @@ var Jobs = class {
         return;
       }
       chunks.push(chunk);
-    }).catch((error61) => {
-      failure = error61;
+    }).catch((error62) => {
+      failure2 = error62;
     });
     if (record2.cancelled) return null;
-    if (failure) {
+    if (failure2) {
       const partial2 = chunks.length ? parseObject(Buffer.concat(chunks).toString("utf8")) : null;
-      if (!partial2 || !Array.isArray(partial2["entries"]) || !partial2["entries"].length) throw failure;
+      if (!partial2 || !Array.isArray(partial2["entries"]) || !partial2["entries"].length) throw failure2;
       this.options.log?.("some songs in this playlist could not be described; downloading the rest");
       const file3 = join7(record2.root, "info.json");
       writeFileSync2(file3, JSON.stringify(withCleanTags(partial2)));
@@ -23244,7 +22291,7 @@ function withCleanTags(info, depth = 0) {
   const out = { ...info };
   for (const field2 of UNUSED_INFO_FIELDS) delete out[field2];
   for (const field2 of Object.keys(out)) if (field2.startsWith("__") || out[field2] === null || LOAD_TIME_FIELDS.has(field2)) delete out[field2];
-  for (const [single, plural] of [["album_artist", "album_artists"], ["genre", "genres"], ["artist", "artists"], ["creator", "creators"], ["composer", "composers"]]) if (out[plural] !== void 0) delete out[single];
+  for (const [single, plural2] of [["album_artist", "album_artists"], ["genre", "genres"], ["artist", "artists"], ["creator", "creators"], ["composer", "composers"]]) if (out[plural2] !== void 0) delete out[single];
   if (Array.isArray(info["entries"])) {
     const entries = info["entries"].filter((entry) => Boolean(entry) && typeof entry === "object" && !Array.isArray(entry));
     out["entries"] = depth < 3 ? entries.map((entry) => withCleanTags(entry, depth + 1)) : entries;
@@ -23277,8 +22324,8 @@ function killTree(child) {
   const pid = child.pid;
   if (pid === void 0) return;
   if (process.platform === "win32") {
-    execFile2("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true }, (error61) => {
-      if (error61) child.kill("SIGKILL");
+    execFile2("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true }, (error62) => {
+      if (error62) child.kill("SIGKILL");
     });
     return;
   }
@@ -23513,9 +22560,9 @@ function run2(path, args, env, timeoutMs, signal, spawnImpl = spawn2) {
     });
     child.stderr?.on("error", () => {
     });
-    child.on("error", (error61) => {
+    child.on("error", (error62) => {
       clearTimeout(timer);
-      reject(new ResolveError(`The tool could not be started: ${error61.message}`.slice(0, 400), "failed"));
+      reject(new ResolveError(`The tool could not be started: ${error62.message}`.slice(0, 400), "failed"));
     });
     child.on("close", (code) => {
       clearTimeout(timer);
@@ -23574,9 +22621,9 @@ function createResolver(options) {
     const ytDlp = tools["yt-dlp"];
     if (!ytDlp.present || !ytDlp.path) throw new ResolveError(ytDlp.installHint ?? "yt-dlp is not set up on this PC yet.", "tool-missing");
     return slot(async () => {
-      const stdout = await run2(ytDlp.path, ytDlpResolveArgs(url2.toString(), items?.length ? { items } : { cap: all ? cap + 1 : cap }), childEnv(), Math.max(timeouts.ytDlp, longer)).catch((error61) => {
-        if (error61 instanceof ResolveError && /"entries"\s*:\s*\[\s*\{/.test(error61.output)) return error61.output;
-        throw error61;
+      const stdout = await run2(ytDlp.path, ytDlpResolveArgs(url2.toString(), items?.length ? { items } : { cap: all ? cap + 1 : cap }), childEnv(), Math.max(timeouts.ytDlp, longer)).catch((error62) => {
+        if (error62 instanceof ResolveError && /"entries"\s*:\s*\[\s*\{/.test(error62.output)) return error62.output;
+        throw error62;
       });
       let info;
       try {
@@ -24001,7 +23048,7 @@ var Budget = class {
 var COOLDOWN_AFTER_FAILURES = 2;
 var COOLDOWN_BASE_MS = 3e4;
 var COOLDOWN_MAX_MS = 10 * 6e4;
-var ProviderHealth2 = class {
+var ProviderHealth = class {
   constructor(now = Date.now) {
     this.now = now;
   }
@@ -24029,11 +23076,11 @@ var ProviderHealth2 = class {
     e.coolingUntil = 0;
     e.lastError = null;
   }
-  failure(id, error61) {
+  failure(id, error62) {
     const e = this.entry(id);
     e.failures += 1;
-    e.lastError = describeError(error61);
-    const asked = error61 instanceof CatalogHttpError && error61.kind === "rate-limited" ? error61.retryAfterMs ?? COOLDOWN_BASE_MS : null;
+    e.lastError = describeError(error62);
+    const asked = error62 instanceof CatalogHttpError && error62.kind === "rate-limited" ? error62.retryAfterMs ?? COOLDOWN_BASE_MS : null;
     if (asked !== null) {
       e.coolingUntil = this.now() + Math.min(Math.max(asked, 1e3), COOLDOWN_MAX_MS);
       return;
@@ -24049,9 +23096,9 @@ var ProviderHealth2 = class {
     e.lastError = reason;
   }
 };
-function describeError(error61) {
-  if (error61 instanceof CatalogHttpError) return error61.message.slice(0, 400);
-  if (error61 instanceof Error && error61.message) return error61.message.replace(/[A-Za-z]:\\[^\s]+|\/(?:home|Users|tmp|var|data)\/[^\s]+/g, "\u2026").slice(0, 400);
+function describeError(error62) {
+  if (error62 instanceof CatalogHttpError) return error62.message.slice(0, 400);
+  if (error62 instanceof Error && error62.message) return error62.message.replace(/[A-Za-z]:\\[^\s]+|\/(?:home|Users|tmp|var|data)\/[^\s]+/g, "\u2026").slice(0, 400);
   return "It failed without saying why";
 }
 function statusFor(provider, patch) {
@@ -25025,7 +24072,7 @@ function deezerTrack(row, album = null) {
   const artist = str2(artistObj?.["name"]);
   if (id === null || !title || !artist || row["readable"] === false) return null;
   const albumObj = isObject2(row["album"]) ? row["album"] : null;
-  const contributors = arr(row["contributors"]).map((c) => str2(c["name"])).filter((n) => Boolean(n));
+  const contributors2 = arr(row["contributors"]).map((c) => str2(c["name"])).filter((n) => Boolean(n));
   const releaseDate = calendarDate(row["release_date"]) ?? album?.releaseDate ?? null;
   const isrc = str2(row["isrc"], 12);
   const bpm = num2(row["bpm"]);
@@ -25034,7 +24081,7 @@ function deezerTrack(row, album = null) {
     id: `deezer:${id}`,
     title,
     artist,
-    artists: contributors.length ? contributors : [artist],
+    artists: contributors2.length ? contributors2 : [artist],
     album: str2(albumObj?.["title"]) ?? album?.title ?? null,
     albumArtist: album?.artist ?? null,
     durationMs: posInt(row["duration"]) !== null ? posInt(row["duration"]) * 1e3 : null,
@@ -25119,12 +24166,12 @@ var DeezerClient = class {
   async get(path, signal) {
     const { body } = await getJson(this.fetchImpl, `${DEEZER_API}${path}`, { timeoutMs: this.timeoutMs, signal, accept: [404] });
     if (!isObject2(body)) throw new CatalogHttpError("Deezer sent something unexpected", "parse");
-    const error61 = isObject2(body["error"]) ? body["error"] : null;
-    if (error61) {
-      const code = num2(error61["code"]);
+    const error62 = isObject2(body["error"]) ? body["error"] : null;
+    if (error62) {
+      const code = num2(error62["code"]);
       if (code === 4) throw new CatalogHttpError("Deezer asked to slow down", "rate-limited", 429, 5e3);
       if (code === 800 || code === 801) return null;
-      throw new CatalogHttpError(`Deezer refused: ${str2(error61["message"], 120) ?? "unknown error"}`, "http", null);
+      throw new CatalogHttpError(`Deezer refused: ${str2(error62["message"], 120) ?? "unknown error"}`, "http", null);
     }
     return body;
   }
@@ -25535,8 +24582,8 @@ async function fetchApplePlaylistPage(fetchImpl, url2, playlistId, options) {
   if (!body.includes("serialized-server-data")) throw new ApplePageChanged();
   try {
     return readApplePlaylistPage(body, playlistId);
-  } catch (error61) {
-    if (error61 instanceof ApplePageChanged) throw error61;
+  } catch (error62) {
+    if (error62 instanceof ApplePageChanged) throw error62;
     throw new CatalogHttpError("Apple Music\u2019s playlist page could not be read", "parse");
   }
 }
@@ -25582,7 +24629,7 @@ var CatalogEngine = class {
     this.musicbrainz = new MusicBrainzClient({ fetch: options.fetch, userAgent: options.userAgent, now: this.now, ...options.sleep ? { sleep: options.sleep } : {}, timeoutMs: t2.musicbrainz ?? 1e4 });
     this.lrclib = new LrclibClient(options.fetch, options.userAgent, t2.lrclib ?? 1e4);
     this.odesli = new OdesliClient(options.fetch, options.odesliKey ?? (() => null), this.now, t2.odesli ?? 1e4);
-    this.health = new ProviderHealth2(this.now);
+    this.health = new ProviderHealth(this.now);
     this.lyricsCache = new TtlCache(24 * 36e5, 500, this.now);
     this.enrichCache = new TtlCache(24 * 36e5, 1e3, this.now);
     this.resolveCache = new TtlCache(10 * 6e4, 100, this.now);
@@ -25819,19 +24866,19 @@ var CatalogEngine = class {
       this.health.success(provider.id);
       const count = result.tracks.length + result.artists.length + result.albums.length + result.playlists.length;
       return { provider, result, status: statusFor(provider.id, { state: count ? "ok" : "empty", count, latencyMs: this.now() - started }) };
-    } catch (error61) {
+    } catch (error62) {
       const latencyMs = this.now() - started;
-      if (error61 instanceof ProviderResting) {
-        this.health.restUntil(provider.id, error61.retryAt, error61.message);
-        return { provider, result: null, status: statusFor(provider.id, { state: "cooling-down", latencyMs, error: error61.message, retryAt: new Date(error61.retryAt).toISOString() }) };
+      if (error62 instanceof ProviderResting) {
+        this.health.restUntil(provider.id, error62.retryAt, error62.message);
+        return { provider, result: null, status: statusFor(provider.id, { state: "cooling-down", latencyMs, error: error62.message, retryAt: new Date(error62.retryAt).toISOString() }) };
       }
-      if (error61 instanceof CatalogHttpError && error61.kind === "aborted") {
+      if (error62 instanceof CatalogHttpError && error62.kind === "aborted") {
         return { provider, result: null, status: statusFor(provider.id, { state: "failed", latencyMs, error: "The search was cancelled" }) };
       }
-      this.health.failure(provider.id, error61);
+      this.health.failure(provider.id, error62);
       const until = this.health.coolingUntil(provider.id);
-      const timedOut = error61 instanceof CatalogHttpError && error61.kind === "timeout";
-      return { provider, result: null, status: statusFor(provider.id, { state: timedOut ? "timeout" : "failed", latencyMs, error: describeError(error61), retryAt: until ? new Date(until).toISOString() : null }) };
+      const timedOut = error62 instanceof CatalogHttpError && error62.kind === "timeout";
+      return { provider, result: null, status: statusFor(provider.id, { state: timedOut ? "timeout" : "failed", latencyMs, error: describeError(error62), retryAt: until ? new Date(until).toISOString() : null }) };
     } finally {
       if (timer) clearTimeout(timer);
       outer?.removeEventListener("abort", onAbort);
@@ -25882,10 +24929,10 @@ var CatalogEngine = class {
   }
   /** Deezer's full record of the row's recording, and how it was tied to the row. */
   async deezerDetail(row, deezer, deadline, signal) {
-    const guard = (work) => this.withDeadline(work, deadline - this.now()).catch((error61) => {
-      if (error61 instanceof CatalogHttpError && error61.kind === "rate-limited") {
+    const guard = (work) => this.withDeadline(work, deadline - this.now()).catch((error62) => {
+      if (error62 instanceof CatalogHttpError && error62.kind === "rate-limited") {
         deezer.on = false;
-        this.health.restUntil("deezer", this.now() + Math.max(1e3, error61.retryAfterMs ?? 5e3), error61.message);
+        this.health.restUntil("deezer", this.now() + Math.max(1e3, error62.retryAfterMs ?? 5e3), error62.message);
       }
       return null;
     });
@@ -26046,11 +25093,11 @@ var CatalogEngine = class {
   async upstream(work, name) {
     try {
       return await work();
-    } catch (error61) {
-      if (error61 instanceof DomainError) throw error61;
-      if (error61 instanceof ProviderResting) throw new DomainError("rate-limited", error61.message, { retryAfterSeconds: Math.max(1, Math.ceil((error61.retryAt - this.now()) / 1e3)) });
-      if (error61 instanceof CatalogHttpError && error61.kind === "rate-limited") throw new DomainError("rate-limited", `${name} asked to slow down`, { retryAfterSeconds: Math.max(1, Math.ceil((error61.retryAfterMs ?? 5e3) / 1e3)) });
-      throw new DomainError("unavailable", `${name} could not be read: ${describeError(error61)}`);
+    } catch (error62) {
+      if (error62 instanceof DomainError) throw error62;
+      if (error62 instanceof ProviderResting) throw new DomainError("rate-limited", error62.message, { retryAfterSeconds: Math.max(1, Math.ceil((error62.retryAt - this.now()) / 1e3)) });
+      if (error62 instanceof CatalogHttpError && error62.kind === "rate-limited") throw new DomainError("rate-limited", `${name} asked to slow down`, { retryAfterSeconds: Math.max(1, Math.ceil((error62.retryAfterMs ?? 5e3) / 1e3)) });
+      throw new DomainError("unavailable", `${name} could not be read: ${describeError(error62)}`);
     }
   }
   /* --------------------------------------------------------------- resolve */
@@ -26067,10 +25114,10 @@ var CatalogEngine = class {
       if (link.platform === "apple-music") return await this.resolveApple(link, offset, limit, answer, signal);
       if (TOOL_PLATFORMS.includes(link.platform)) return await this.resolveWithTool(link, offset, limit, answer, signal);
       return await this.resolveWithOdesli(link, answer, signal);
-    } catch (error61) {
-      if (error61 instanceof DomainError && error61.code === "not-found") return answer({ kind: "unavailable", reason: `${label} has nothing at that address.` });
-      if (error61 instanceof DomainError) throw error61;
-      return answer({ kind: "unavailable", reason: `${label} could not be read just now: ${describeError(error61)}` });
+    } catch (error62) {
+      if (error62 instanceof DomainError && error62.code === "not-found") return answer({ kind: "unavailable", reason: `${label} has nothing at that address.` });
+      if (error62 instanceof DomainError) throw error62;
+      return answer({ kind: "unavailable", reason: `${label} could not be read just now: ${describeError(error62)}` });
     }
   }
   async resolveDeezer(link, offset, limit, answer, signal) {
@@ -26130,8 +25177,8 @@ var CatalogEngine = class {
     let read;
     try {
       read = await this.resolveCache.get(`${link.url}|${match ? "match" : ""}`, () => match ? withBudget(signal, this.options.matchBudgetMs ?? MATCH_BUDGET_MS, (budget) => reader(link.url, { signal: budget, match })) : reader(link.url, { signal, match }));
-    } catch (error61) {
-      if (!match || signal?.aborted || error61 instanceof LinkReadError && error61.code === "tool-missing") return answer({ kind: "unavailable", reason: this.unreadable(link, error61) });
+    } catch (error62) {
+      if (!match || signal?.aborted || error62 instanceof LinkReadError && error62.code === "tool-missing") return answer({ kind: "unavailable", reason: this.unreadable(link, error62) });
       try {
         read = await this.resolveCache.get(`${link.url}|`, () => reader(link.url, { signal, match: false }));
       } catch (again) {
@@ -26222,9 +25269,9 @@ var CatalogEngine = class {
     let found;
     try {
       found = await this.applePageCache.get(link.url, () => fetchApplePlaylistPage(this.options.fetch, link.url, link.id, { timeoutMs: this.options.timeouts?.itunes ?? 15e3, signal }));
-    } catch (error61) {
-      if (error61 instanceof ApplePageChanged) return answer({ kind: "unavailable", reason: error61.message });
-      throw error61;
+    } catch (error62) {
+      if (error62 instanceof ApplePageChanged) return answer({ kind: "unavailable", reason: error62.message });
+      throw error62;
     }
     if (!found) return answer({ kind: "unavailable", reason: "Apple Music has no playlist at that address, or it is private." });
     const all = found.tracks.slice(0, CATALOG_COLLECTION_CAP);
@@ -26244,13 +25291,13 @@ var CatalogEngine = class {
   resolveAll(input2, options = {}) {
     return collectAllPages((offset, limit) => this.resolve(input2, offset, limit, options.signal), { max: options.max ?? CATALOG_COLLECTION_CAP, pageSize: CATALOG_PAGE_MAX, ...options.signal ? { signal: options.signal } : {}, ...options.onPage ? { onPage: options.onPage } : {} });
   }
-  unreadable(link, error61) {
-    const said = describeError(error61);
+  unreadable(link, error62) {
+    const said = describeError(error62);
     if (link.platform === "spotify" && (link.kind === "playlist" || link.kind === "unknown")) {
       return `Spotify would not list this playlist. It is private, or one Spotify made itself (Spotify\u2019s API does not share those with other apps). spotDL said: ${said}`;
     }
-    if (error61 instanceof LinkReadError && error61.code === "tool-missing") return said;
-    if (error61 instanceof LinkReadError && error61.code === "busy") return `Too many links are being read at once. Try again in a moment. (${said})`;
+    if (error62 instanceof LinkReadError && error62.code === "tool-missing") return said;
+    if (error62 instanceof LinkReadError && error62.code === "busy") return `Too many links are being read at once. Try again in a moment. (${said})`;
     return `${CATALOG_PLATFORM_LABELS[link.platform]} could not be read: ${said}`;
   }
   /** Tidal, Qobuz and Amazon Music publish no keyless API; with a SongLink key their links still resolve. */
@@ -26356,9 +25403,9 @@ function createHelperCatalog(options) {
       if (!checked.ok || !checked.url) throw new LinkReadError(checked.reason ?? "That address is not one this helper will read.", "unavailable");
       try {
         return helperToLinkRead(await options.links.resolve(checked.url, { match: match === true, all: true, ...items?.length ? { items } : {} }));
-      } catch (error61) {
-        if (error61 instanceof ResolveError) throw new LinkReadError(error61.message, error61.code === "tool-missing" ? "tool-missing" : error61.code === "busy" ? "busy" : "failed");
-        throw error61;
+      } catch (error62) {
+        if (error62 instanceof ResolveError) throw new LinkReadError(error62.message, error62.code === "tool-missing" ? "tool-missing" : error62.code === "busy" ? "busy" : "failed");
+        throw error62;
       }
     }
   });
@@ -26432,9 +25479,9 @@ async function ensureTools(options) {
               options.onInstalled?.(id, outcome2);
             } else log(`yt-dlp update refused: ${outcome2.reason ?? "unknown"}`);
           }
-        } catch (error61) {
+        } catch (error62) {
           record2.lastUpdateCheckAt = new Date(now()).toISOString();
-          log(`could not check for a newer yt-dlp: ${error61 instanceof Error ? error61.message : String(error61)}`);
+          log(`could not check for a newer yt-dlp: ${error62 instanceof Error ? error62.message : String(error62)}`);
         }
       }
       report(id, { state: "ready" });
@@ -26507,8 +25554,8 @@ function writeState(toolsDir, state, log) {
     writeFileSync3(part, `${JSON.stringify(state, null, 2)}
 `);
     renameSync2(part, path);
-  } catch (error61) {
-    log(`could not record tool setup: ${error61 instanceof Error ? error61.message : String(error61)}`);
+  } catch (error62) {
+    log(`could not record tool setup: ${error62 instanceof Error ? error62.message : String(error62)}`);
   }
 }
 var ToolProvisioner = class {
@@ -26571,8 +25618,8 @@ var ToolProvisioner = class {
       const latest = await release(source2.repo);
       const record2 = readState(this.options.toolsDir).tools[id];
       return { ...compareRelease(id, tool, latest, record2?.verified, source2.asset(latest.assets.map((a) => a.name))), checkedAt };
-    } catch (error61) {
-      this.options.log?.(`could not check ${id}: ${error61 instanceof Error ? error61.message : String(error61)}`);
+    } catch (error62) {
+      this.options.log?.(`could not check ${id}: ${error62 instanceof Error ? error62.message : String(error62)}`);
       return { latest: null, updateAvailable: null, reason: "GitHub didn\u2019t answer, so the latest version isn\u2019t known. Check again in a moment.", checkedAt };
     }
   }
@@ -26658,8 +25705,8 @@ async function startHelper(options) {
   const links = createResolver({ workDir: options.workDir, tools: resolve_, log: options.log, ...options.resolveTimeoutMs ? { timeoutMs: options.resolveTimeoutMs } : {} });
   const catalog = createHelperCatalog({ version: options.version, links, allowedHosts: options.allowedHosts, fetch: options.catalogFetch });
   const server = createServer((request, response) => {
-    void handle(request, response).catch((error61) => {
-      options.log(`unhandled: ${error61 instanceof Error ? error61.message : String(error61)}`);
+    void handle(request, response).catch((error62) => {
+      options.log(`unhandled: ${error62 instanceof Error ? error62.message : String(error62)}`);
       if (!response.headersSent) fail(response, 500, "internal", "The helper hit an error it did not expect.");
       else response.end();
     });
@@ -26740,10 +25787,10 @@ async function startHelper(options) {
       if (!checked.ok || !checked.url) return fail(response, 400, "url", checked.reason ?? "That address is not one this helper will read.");
       try {
         return send(response, 200, await links.resolve(checked.url));
-      } catch (error61) {
-        const message = redactPaths(error61 instanceof Error ? error61.message : String(error61), { directory: options.workDir, root: options.toolsDir }).slice(0, 600);
-        if (error61 instanceof ResolveError && error61.code === "busy") return fail(response, 429, "busy", message);
-        if (error61 instanceof ResolveError && error61.code === "tool-missing") return fail(response, 409, "tool-missing", message);
+      } catch (error62) {
+        const message = redactPaths(error62 instanceof Error ? error62.message : String(error62), { directory: options.workDir, root: options.toolsDir }).slice(0, 600);
+        if (error62 instanceof ResolveError && error62.code === "busy") return fail(response, 429, "busy", message);
+        if (error62 instanceof ResolveError && error62.code === "tool-missing") return fail(response, 409, "tool-missing", message);
         return fail(response, 502, "resolve", message || "The link could not be read.");
       }
     }
@@ -26900,13 +25947,13 @@ async function startHelper(options) {
       const e = parsed.data;
       const input2 = { isrc: e.isrc ?? null, title: e.title ?? null, artist: e.artist ?? null, durationMs: e.durationSec ? e.durationSec * 1e3 : null };
       return send(response, 200, e.links === "1" ? await catalog.enrichWithLinks(input2) : await catalog.enrich(input2));
-    } catch (error61) {
+    } catch (error62) {
       if (response.headersSent) return void response.end();
-      if (error61 instanceof DomainError) {
-        if (error61.retryAfterSeconds !== void 0) response.setHeader("retry-after", String(error61.retryAfterSeconds));
-        return fail(response, error61.status, error61.code, error61.message.slice(0, 600));
+      if (error62 instanceof DomainError) {
+        if (error62.retryAfterSeconds !== void 0) response.setHeader("retry-after", String(error62.retryAfterSeconds));
+        return fail(response, error62.status, error62.code, error62.message.slice(0, 600));
       }
-      options.log(`catalog: ${error61 instanceof Error ? error61.message : String(error61)}`);
+      options.log(`catalog: ${error62 instanceof Error ? error62.message : String(error62)}`);
       return fail(response, 502, "catalog", "The music services could not be read just now.");
     }
   }
@@ -26986,8 +26033,8 @@ function send(response, status, body) {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(text2), "cache-control": "no-store" });
   response.end(text2);
 }
-function fail(response, status, error61, message) {
-  send(response, status, { error: error61, message });
+function fail(response, status, error62, message) {
+  send(response, status, { error: error62, message });
 }
 
 // src/cli.ts
@@ -26997,8 +26044,8 @@ async function main(argv = process.argv.slice(2), out = (line) => process.stdout
   let options;
   try {
     options = parseArgs(argv);
-  } catch (error61) {
-    out(error61 instanceof Error ? error61.message : String(error61));
+  } catch (error62) {
+    out(error62 instanceof Error ? error62.message : String(error62));
     return 2;
   }
   if (options.help) {
@@ -27021,8 +26068,8 @@ async function main(argv = process.argv.slice(2), out = (line) => process.stdout
   try {
     mkdirSync5(options.workDir, { recursive: true });
     runDir = mkdtempSync2(join10(options.workDir, "now-playing-run-"));
-  } catch (error61) {
-    out(`Cannot use ${options.workDir} for temporary files: ${error61 instanceof Error ? error61.message : String(error61)}`);
+  } catch (error62) {
+    out(`Cannot use ${options.workDir} for temporary files: ${error62 instanceof Error ? error62.message : String(error62)}`);
     out("Point somewhere writable with --work-dir <path>.");
     return 1;
   }
@@ -27053,7 +26100,7 @@ async function main(argv = process.argv.slice(2), out = (line) => process.stdout
   out("");
   let setupTimer = null;
   if (options.autoTools) {
-    void helper.tools.ensure({ ignoreBackoff: true }).catch((error61) => out(`  Tool setup stopped: ${error61 instanceof Error ? error61.message : String(error61)}`));
+    void helper.tools.ensure({ ignoreBackoff: true }).catch((error62) => out(`  Tool setup stopped: ${error62 instanceof Error ? error62.message : String(error62)}`));
     setupTimer = setInterval(() => void helper.tools.ensure().catch(() => void 0), 60 * 60 * 1e3);
     setupTimer.unref();
   }
@@ -27102,9 +26149,9 @@ async function listen(options, app, token, out) {
         backup: options.backup,
         log: (line) => out(`  ${line}`)
       });
-    } catch (error61) {
-      lastError = error61;
-      if (error61.code !== "EADDRINUSE") break;
+    } catch (error62) {
+      lastError = error62;
+      if (error62.code !== "EADDRINUSE") break;
     }
   }
   const message = lastError instanceof Error ? lastError.message : String(lastError);
@@ -27127,8 +26174,8 @@ if (process.argv[1] && resolve2(process.argv[1]) === resolve2(fileURLToPath(impo
     (code) => {
       if (code !== 0) process.exit(code);
     },
-    (error61) => {
-      process.stderr.write(`${error61 instanceof Error ? error61.stack : String(error61)}
+    (error62) => {
+      process.stderr.write(`${error62 instanceof Error ? error62.stack : String(error62)}
 `);
       process.exit(1);
     }
