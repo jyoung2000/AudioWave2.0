@@ -104,6 +104,24 @@ async function start(engine: PlaybackEngine, ref: TrackRef, options: { crossfade
 }
 
 describe('the two-deck playback engine', () => {
+  it('ignores queued media events from before a seek, pause or resume', async () => {
+    const { a, engine } = harness();
+    await start(engine, T1);
+    engine.seek(1000);
+    engine.pause();
+    a.dispatchEvent(new Event('playing'));
+    a.dispatchEvent(new Event('waiting'));
+    expect(engine.getState().status).toBe('paused');
+    await engine.play();
+    a.dispatchEvent(new Event('pause'));
+    a.readyState = 4;
+    a.dispatchEvent(new Event('waiting'));
+    expect(engine.getState().status).toBe('playing');
+    a.readyState = 2;
+    a.dispatchEvent(new Event('waiting'));
+    expect(engine.getState().status).toBe('loading');
+  });
+
   it('plays on one deck and hands over to the other with a crossfade, keeping both audible until the first ends', async () => {
     const { a, b, context, engine, events, sources, faderOf } = harness();
     await start(engine, T1);

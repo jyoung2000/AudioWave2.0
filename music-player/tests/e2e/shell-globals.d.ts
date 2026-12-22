@@ -17,6 +17,7 @@ declare global {
     LIBRARY?: Array<{ id: string; title: string; artist: string; album: string; duration: number; url: string | null; local?: boolean }>;
     NP_PLAYER?: {
       play(id: string): Promise<{ ok: boolean; reason: string | null }>;
+      onState(listener: (state: { status: string }) => void): () => void;
       pause(): void;
       resume(): Promise<{ ok: boolean; reason: string | null }>;
       seek(seconds: number): void;

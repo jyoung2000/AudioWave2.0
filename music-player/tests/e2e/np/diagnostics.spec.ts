@@ -46,6 +46,16 @@ test('stress real track changes with seek and pause', async ({ page }) => {
   const tracks = await seed(page, SEED.slice(0, 3));
   const completed = await page.evaluate(async ({ ids, count, seconds }) => {
     const player = window.NP_PLAYER!;
+    const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+    let status = '';
+    const unsubscribe = player.onState(state => { status = state.status; });
+    async function until(check: () => boolean, action: string) {
+      const deadline = performance.now() + 3000;
+      while (!check()) {
+        if (performance.now() >= deadline) throw Error(action + ' timed out at switch ' + i + ' (' + status + ', ' + player.position() + 's)');
+        await delay(20);
+      }
+    }
     let i = 0;
     for (; i < count; i++) {
       const id = ids[i % ids.length]!;
@@ -54,12 +64,15 @@ test('stress real track changes with seek and pause', async ({ page }) => {
       if (i % 4 === 0) {
         player.seek(1);
         player.pause();
-        if (!(await player.resume()).ok) throw Error('Resume failed ' + i);
+        // Observe the browser's pause event before sending the next user action.
+        await until(() => status === 'paused', 'Pause');
+        const resumed = await player.resume();
+        if (!resumed.ok) throw Error('Resume failed ' + i + ': ' + (resumed.reason ?? 'interrupted'));
+        await until(() => player.playing(), 'Resume');
       }
       if (i % 100 === 0) {
         const start = player.position();
-        await new Promise(resolve => setTimeout(resolve, 650));
-        if (player.position() <= start) throw Error('Stuck at switch ' + i);
+        await until(() => player.playing() && player.position() > start, 'Playback progress');
       }
     }
     const end = performance.now() + seconds * 1000;
@@ -70,6 +83,7 @@ test('stress real track changes with seek and pause', async ({ page }) => {
       if (!player.playing() || player.position() <= start) throw Error('Playback stalled during soak');
     }
     player.pause();
+    unsubscribe();
     return i;
   }, { ids: tracks.map(t => t.id), count, seconds });
   expect(completed).toBe(count);

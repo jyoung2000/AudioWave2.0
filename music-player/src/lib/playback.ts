@@ -224,14 +224,16 @@ export class PlaybackEngine {
       const end = audio.buffered.length ? audio.buffered.end(audio.buffered.length - 1) : 0;
       this.update({ buffered: audio.duration > 0 ? end / audio.duration : 0 });
     });
+    // A seek queues media events. A pause or resume can have superseded them
+    // by the time the browser delivers them, even on the same active deck.
     audio.addEventListener('playing', () => {
-      if (isActive()) this.update({ status: 'playing', error: null });
+      if (isActive() && !audio.paused) this.update({ status: 'playing', error: null });
     });
     audio.addEventListener('pause', () => {
-      if (isActive() && this.state.status !== 'ended') this.update({ status: 'paused' });
+      if (isActive() && audio.paused && this.state.status !== 'ended') this.update({ status: 'paused' });
     });
     audio.addEventListener('waiting', () => {
-      if (isActive()) this.update({ status: 'loading' });
+      if (isActive() && !audio.paused && audio.readyState < 3) this.update({ status: 'loading' });
     });
     audio.addEventListener('ended', () => {
       if (deck.role === 'outgoing') {
