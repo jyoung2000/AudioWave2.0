@@ -186,3 +186,14 @@ describe('pitch shifter core', () => {
     expect(estimateFundamentalHz(new Float32Array(4096), SR)).toBeNull();
   });
 });
+
+describe('periodic material', () => {
+  it.each([44100, 48000, 96000])('keeps a fifth in tune at %i Hz', (rate) => {
+    for (const frequency of [220, 330, 440, 523.25]) {
+      const shifted = renderThroughCore(makeSine(frequency, rate, 1), rate, 1.5);
+      const hz = estimateFundamentalHz(shifted.subarray(rate / 2), rate, { minHz: 250, maxHz: 950 });
+      expect(hz).not.toBeNull();
+      expect(Math.abs(1200 * Math.log2(hz! / (1.5 * frequency)))).toBeLessThan(3);
+    }
+  });
+});

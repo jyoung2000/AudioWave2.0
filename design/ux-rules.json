@@ -2826,6 +2826,27 @@
       ]
     },
     {
+      "id": "NP-PREF-015",
+      "group": "np-prefs",
+      "title": "Developer Mode is local and optional",
+      "contract": "Settings ▸ Player opens a collapsed monitor. Measurements stop when the pane closes. The export contains numeric readings and fixed playback states without song details, identifiers or URLs. Live Logs keeps up to 250 sanitized events in memory. Copy Logs and Export Logs use the same text. Clear Logs empties the list.",
+      "example": "",
+      "authority": "adopted",
+      "owners": ["music-player/scripts/make-shell.py", "music-player/src/shell/diagnostics.ts"],
+      "evidence": [
+        {
+          "type": "test",
+          "path": "music-player/tests/e2e/np/diagnostics.spec.ts",
+          "name": "Developer Mode meters a track and exports only anonymous measurements"
+        },
+        {
+          "type": "test",
+          "path": "music-player/tests/e2e/np/diagnostics.spec.ts",
+          "name": "live log follows playback, copies and exports identical private text, and clears"
+        }
+      ]
+    },
+    {
       "id": "NP-PREF-014",
       "group": "np-prefs",
       "title": "How the disc moves is the listener’s choice",

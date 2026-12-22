@@ -12,17 +12,21 @@
  */
 import { request as httpRequest } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { networkInterfaces, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HELPER_ROUTES } from '@now-playing/contracts';
-import { startHelper, type Helper } from '../../src/server.js';
+import { ownAddresses, startHelper, type Helper } from '../../src/server.js';
 import { LAN_READ_ROUTES, isLoopbackAddress, isPrivateIpv4, lanHostAllowed, lanPageAllowed } from '../../src/security.js';
 
 const TOKEN = 'lan-test-token-lan-test-token-lan';
-const lanAddress = Object.values(networkInterfaces())
-  .flat()
-  .find((entry) => entry && !entry.internal && entry.family === 'IPv4')?.address;
+const lanAddress = ownAddresses()[0];
+
+it('has no trusted LAN addresses when adapter enumeration is denied', () => {
+  const addresses = ownAddresses(() => { throw new Error('permission denied'); });
+  expect(addresses).toEqual([]);
+  expect(lanHostAllowed('192.168.0.12:8642', 8642, addresses)).toBe(false);
+});
 
 interface Answer {
   status: number;

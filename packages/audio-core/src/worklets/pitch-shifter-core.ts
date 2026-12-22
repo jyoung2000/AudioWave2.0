@@ -12,7 +12,7 @@
  *
  * A single tap cannot sweep for ever: it reaches the end of the window and has to jump back, and
  * that jump is a splice into an unrelated moment of the recording — a click. So there are two taps,
- * held exactly half a window apart, and each is weighted by a raised cosine over the full window:
+ * held half an active sweep window apart, and each is weighted by a raised cosine over the full window:
  *
  *     g(d) = ½ − ½·cos(2π·d / window)
  *
@@ -22,6 +22,8 @@
  * each tap's gain reaches zero precisely where that tap wraps, so the discontinuity is multiplied by
  * nothing. Neither tap is ever spliced in at an audible amplitude.
  *
+ * For strongly periodic input, shorten the sweep symmetrically by up to 25% to align the two taps
+ * on a shared waveform period. The delay centre stays fixed. Otherwise use the full window.
  * The wrap period is `window / (|1 − ratio| · sampleRate)` seconds — about 0.72 s at a semitone
  * (ratio 1.0595) with the default 2048-sample window at 48 kHz, and about 0.17 s at ratio 1.25. That
  * is how often each tap crosses the window, not how often something audible happens: what is audible
@@ -128,12 +130,9 @@ export class PitchShifterCore {
   private readonly mask: number;
   private readonly ring: Float32Array[];
   private write = 0;
-  /**
-   * Delay of the first tap, in samples (fractional), always inside `[0, grainSize)`.
-   *
-   * The second tap is held exactly half a window from it, so this one number places both.
-   */
-  private phase: number;
+  /** Distance through the current half-sweep, in [0, spacing). */
+  private phase = 0;
+  private spacing: number;
   /** 0 = dry (bit-exact copy), 1 = processed. Moves by 1/fadeSamples per sample. */
   private mix = 0;
 
@@ -149,9 +148,10 @@ export class PitchShifterCore {
     const size = nextPowerOfTwo(this.grainSize + this.fadeSamples + 4);
     this.mask = size - 1;
     this.ring = Array.from({ length: channels }, () => new Float32Array(size));
-    // Start where the first tap carries the whole signal and the second is silent, so engaging the
+    // Start where the second tap carries the whole signal and the first is silent, so engaging the
     // shifter begins at the middle of the window rather than part-way through a comb.
-    this.phase = this.half;
+    this.phase = 0;
+    this.spacing = this.half;
   }
 
   /** Mean latency of the processed path in samples (the dry path adds none). */
@@ -168,7 +168,45 @@ export class PitchShifterCore {
   reset(): void {
     for (const buf of this.ring) buf.fill(0);
     this.write = 0;
-    this.phase = this.half;
+    this.phase = 0;
+    this.spacing = this.half;
+  }
+
+  /**
+   * Choose a shared near-period for highly repetitive material only. At a wrap
+   * the audible tap is exactly at the nominal centre delay. The silent tap may
+   * change its spacing without moving that centre or disturbing stereo phase.
+   * Bound work on the audio thread and keep the fixed sweep for complex music.
+   */
+  private alignedSpacing(write: number, channels: number): number {
+    const half = this.half;
+    if (half < 256) return half;
+    const mask = this.mask;
+    const stride = Math.floor(half / 64);
+    let energy = 0;
+    for (let c = 0; c < channels; c++) {
+      const buf = this.ring[c]!;
+      for (let i = 0; i < 32; i++) energy += buf[(write - i * stride) & mask]! ** 2;
+    }
+    if (energy < 1e-6) return half;
+    let best = energy * 0.001;
+    let spacing = half;
+    for (let lag = half; lag >= Math.max(half * 0.75, half - 480); lag--) {
+      let error = 0;
+      for (let c = 0; c < channels && error < best; c++) {
+        const buf = this.ring[c]!;
+        for (let i = 0; i < 32 && error < best; i++) {
+          const pos = write - i * stride;
+          const diff = buf[pos & mask]! - buf[(pos - lag) & mask]!;
+          error += diff * diff;
+        }
+      }
+      if (error < best) {
+        best = error;
+        spacing = lag;
+      }
+    }
+    return spacing;
   }
 
   /**
@@ -190,12 +228,12 @@ export class PitchShifterCore {
 
     const mask = this.mask;
     const ring = this.ring;
-    const window = this.grainSize;
+    let spacing = this.spacing;
     const half = this.half;
     const step = 1 - r;
     const fadeStep = 1 / this.fadeSamples;
     // The raised-cosine window, expressed as an angular rate over the delay.
-    const omega = (2 * Math.PI) / window;
+    let omega = Math.PI / spacing;
     let phase = this.phase;
     let w = this.write;
     let mix = this.mix;
@@ -212,9 +250,9 @@ export class PitchShifterCore {
       // therefore not an approximation but the identity cos(θ + π) = −cos(θ): the pair sums to unity
       // at every sample, and each gain is exactly zero where its own tap wraps — which is what keeps
       // the wrap from being spliced in at an audible amplitude.
-      const delayA = phase;
-      const delayB = phase >= half ? phase - half : phase + half;
-      const gA = 0.5 - 0.5 * Math.cos(omega * delayA);
+      const delayA = half - spacing + phase;
+      const delayB = half + phase;
+      const gA = 0.5 - 0.5 * Math.cos(omega * phase);
       const gB = 1 - gA;
 
       const readA = w - delayA;
@@ -242,15 +280,19 @@ export class PitchShifterCore {
         }
       }
 
-      // |step| = |1 − ratio| ≤ 1 across the allowed ratio range, so one correction always suffices
-      // and the delay can never leave [0, window) — the defect in the single-tap version was exactly
-      // a delay that kept stepping past the end of the window and went negative.
+      // The taps exchange roles at each boundary. Carry fractional overshoot
+      // across it, using the old length going forward and the new one in reverse.
       phase += step;
-      if (phase >= window) phase -= window;
-      else if (phase < 0) phase += window;
+      if (phase >= spacing || phase < 0) {
+        if (phase >= spacing) phase -= spacing;
+        spacing = this.alignedSpacing(w, chans);
+        if (phase < 0) phase += spacing;
+        omega = Math.PI / spacing;
+      }
       w = (w + 1) & mask;
     }
 
+    this.spacing = spacing;
     this.phase = phase;
     this.write = w;
     this.mix = mix;
@@ -271,6 +313,7 @@ export class PitchShifterCore {
     }
     this.write = w;
     // A fresh engagement always starts from the middle of the window.
-    this.phase = this.half;
+    this.phase = 0;
+    this.spacing = this.half;
   }
 }

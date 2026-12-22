@@ -102,6 +102,8 @@ export interface AudioEngine {
   getState(): AudioEngineState;
   subscribe(listener: AudioEngineListener): () => void;
   getAnalyserData(target: Uint8Array<ArrayBuffer>, kind?: 'frequency' | 'time'): void;
+  /** Connect passive meters. The returned cleanup removes only the two side branches. */
+  monitor(inputMeter: AudioNodeLike, outputMeter: AudioNodeLike): () => void;
   getLatency(): LatencyReport;
   resume(): Promise<void>;
   suspend(): Promise<void>;
@@ -120,6 +122,7 @@ export function createAudioEngine(context: EngineContext, options: AudioEngineOp
   const bands: BiquadFilterNodeLike[] = [];
   const trim: GainNodeLike = context.createGain();
   const limiter: DynamicsCompressorNodeLike = context.createDynamicsCompressor();
+  const limiterWet: GainNodeLike = context.createGain();
   const limiterBypass: GainNodeLike = context.createGain();
   const analyser: AnalyserNodeLike = context.createAnalyser();
   const output: GainNodeLike = context.createGain();
@@ -157,6 +160,7 @@ export function createAudioEngine(context: EngineContext, options: AudioEngineOp
   initParam(output.gain, dbToGain(outputGainDb), now());
   initParam(processedIn.gain, 1, now());
   initParam(dryPath.gain, 0, now());
+  initParam(limiterWet.gain, limiterEnabled ? 1 : 0, now());
   initParam(limiterBypass.gain, limiterEnabled ? 0 : 1, now());
 
   // processedIn → preamp → (retune) → bands… → trim → { limiter, limiterBypass } → analyser → output → destination
@@ -170,7 +174,8 @@ export function createAudioEngine(context: EngineContext, options: AudioEngineOp
   tail.connect(trim);
   trim.connect(limiter);
   trim.connect(limiterBypass);
-  limiter.connect(analyser);
+  limiter.connect(limiterWet);
+  limiterWet.connect(analyser);
   limiterBypass.connect(analyser);
   analyser.connect(output);
   output.connect(context.destination);
@@ -513,7 +518,8 @@ export function createAudioEngine(context: EngineContext, options: AudioEngineOp
     limiterEnabled = enabled;
     const t = now();
     rampParam(limiterBypass.gain, enabled ? 0 : 1, t, rampDefault);
-    rampParam(limiter.threshold, enabled ? LIMITER_SETTINGS.thresholdDb : 0, t, rampDefault);
+    // Lowering the ratio or raising the threshold still leaves a second signal.
+    rampParam(limiterWet.gain, enabled ? 1 : 0, t, rampDefault);
     notify();
   }
 
@@ -681,7 +687,7 @@ export function createAudioEngine(context: EngineContext, options: AudioEngineOp
       source.connected = false;
     }
     fading.clear();
-    for (const node of [processedIn, dryPath, preamp, ...bands, trim, limiter, limiterBypass, analyser, output]) node.disconnect();
+    for (const node of [processedIn, dryPath, preamp, ...bands, trim, limiter, limiterWet, limiterBypass, analyser, output]) node.disconnect();
     listeners.clear();
     disposed = true;
   }
@@ -703,6 +709,16 @@ export function createAudioEngine(context: EngineContext, options: AudioEngineOp
     getState,
     subscribe,
     getAnalyserData,
+    monitor(inputMeter, outputMeter) {
+      assertLive();
+      processedIn.connect(inputMeter);
+      output.connect(outputMeter);
+      return () => {
+        if (disposed) return;
+        processedIn.disconnect(inputMeter);
+        output.disconnect(outputMeter);
+      };
+    },
     getLatency,
     resume: () => context.resume(),
     suspend: () => context.suspend(),

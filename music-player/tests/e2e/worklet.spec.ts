@@ -11,6 +11,7 @@
  * So the check here is deliberately end-of-pipeline: take the asset the build emitted, hand it to a
  * real `AudioContext` in a real browser, and construct the node by the name the graph looks for.
  */
+import type * as Graph from '../../../packages/audio-core/src/graph.js';
 import { test, expect } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -56,4 +57,41 @@ test('the built worklet is compiled JavaScript a browser can load', async ({ pag
   // Constructing by name only succeeds if `registerProcessor` ran, and `ratio` is the parameter the
   // graph ramps — bypass deliberately is not one, it travels over the port.
   expect(result.ratio).toBe(1);
+});
+
+test('the real Web Audio EQ follows cut, boost and automatic headroom within 0.5 dB', async ({ page }) => {
+  const { build } = await import('esbuild');
+  const bundle = await build({
+    entryPoints: [fileURLToPath(new URL('../../../packages/audio-core/src/graph.ts', import.meta.url))],
+    format: 'iife', globalName: 'AudioQA', bundle: true, write: false, platform: 'browser',
+  });
+  await page.addScriptTag({ content: bundle.outputFiles[0]!.text });
+  const readings = await page.evaluate(async () => {
+    const { createAudioEngine } = (window as unknown as { AudioQA: typeof Graph }).AudioQA;
+    const readings = [];
+    for (const rate of [44100, 48000]) {
+      for (const db of [-6, 0, 6]) {
+        const ctx = new OfflineAudioContext(1, rate, rate);
+        const graph = createAudioEngine(ctx as unknown as Parameters<typeof createAudioEngine>[0]);
+        const tone = ctx.createBuffer(1, rate, rate);
+        const samples = tone.getChannelData(0);
+        const i = graph.getState().bands.findIndex(b => b.frequencyHz === 1000);
+        for (let n = 0; n < rate; n++) samples[n] = 0.05 * Math.sin(2 * Math.PI * n * 1000 / rate);
+        const source = ctx.createBufferSource();
+        source.buffer = tone;
+        graph.attachBufferSource(source as unknown as Parameters<typeof graph.attachBufferSource>[0]);
+        graph.setLimiter(false);
+        graph.setBandGain(i, db);
+        source.start();
+        const result = (await ctx.startRendering()).getChannelData(0).slice(rate / 2);
+        const rms = Math.sqrt(result.reduce((sum, x) => sum + x * x, 0) / result.length);
+        readings.push({ db, rate, measured: 20 * Math.log10(rms * Math.SQRT2 / 0.05) });
+        graph.dispose();
+      }
+    }
+    return readings;
+  });
+  for (const { db, rate, measured } of readings) {
+    expect(Math.abs(measured - Math.min(db, 0)), db + ' dB at ' + rate + ' Hz').toBeLessThan(0.5);
+  }
 });

@@ -59,3 +59,5 @@ music-player/awsp-web/target/
 .verify-artifacts/
 
 .superpowers/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

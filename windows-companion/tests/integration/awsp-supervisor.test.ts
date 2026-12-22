@@ -148,6 +148,7 @@ describe('which connections it streams on, and when a device was last seen', () 
       onStatus: () => undefined,
       log: () => undefined,
       spawnImpl,
+      interfaces: () => { throw new Error('adapter access denied'); },
       probeNetwork: async () => connection,
       now: () => clock,
     });

@@ -1976,10 +1976,14 @@
       "sourcePaths": [
         "music-player/index.html",
         "music-player/scripts/make-shell.py",
-        "music-player/src/shell/bridge.ts"
+        "music-player/src/shell/bridge.ts",
+        "music-player/src/shell/diagnostics.ts",
+        "music-player/src/shell/live-log.ts"
       ],
       "components": ["shell markup (design/frontends/origin/airwave-now-playing.html)"],
       "states": [
+        "Developer Mode collapsed, measuring, unavailable or exporting",
+        "live logs, copy, save and clear",
         "appearance",
         "listening",
         "defaults",
@@ -1989,7 +1993,7 @@
         "disc: angle (presets or exact) and tilt; Reset Position",
         "disc: live preview (as if playing; 120 BPM when no tempo is known)"
       ],
-      "rules": ["NP-PREF-003", "NP-PREF-014"],
+      "rules": ["NP-PREF-003", "NP-PREF-014", "NP-PREF-015"],
       "guideAnchor": "screens",
       "authority": "adopted"
     },

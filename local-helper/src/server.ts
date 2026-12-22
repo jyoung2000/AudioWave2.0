@@ -94,8 +94,15 @@ export interface HelperOptions {
 }
 
 /** This PC's own network addresses (IPv4, not loopback): what a device on the LAN puts in `Host`. */
-function ownAddresses(): string[] {
-  return Object.values(networkInterfaces())
+export function ownAddresses(enumerate = networkInterfaces): string[] {
+  let adapters: ReturnType<typeof networkInterfaces>;
+  try {
+    adapters = enumerate();
+  } catch {
+    // No verified local Host values. Deny LAN requests, keep loopback usable.
+    return [];
+  }
+  return Object.values(adapters)
     .flat()
     .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry && !entry.internal && entry.family === 'IPv4'))
     .map((entry) => entry.address);

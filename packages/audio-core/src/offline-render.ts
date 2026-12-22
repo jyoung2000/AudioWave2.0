@@ -84,20 +84,33 @@ export function estimateFundamentalHz(samples: Float32Array, sampleRate: number,
   };
 
   // Walk past the initial descent so the first strong peak is the fundamental, not lag 0's tail.
-  let lag = minLag;
+  let lag = 1;
   while (lag < maxLag && correlate(lag) > 0) lag += 1;
-  if (lag >= maxLag) lag = minLag;
+  lag = Math.max(minLag, lag);
 
+  // Integer rounding may align two or three periods more closely than one.
+  // Prefer the earliest near-equal maximum to avoid octave/subharmonic errors.
+  const peaks: number[] = [];
   let bestLag = -1;
   let bestValue = -Infinity;
   for (; lag <= maxLag; lag += 1) {
     const value = correlate(lag);
+    peaks[lag] = value;
     if (value > bestValue) {
       bestValue = value;
       bestLag = lag;
     }
   }
   if (bestLag <= 0 || bestValue <= 0) return null;
+
+  for (let i = minLag + 1; i < bestLag; i++) {
+    const score = peaks[i]!;
+    if (score >= bestValue - 0.005 && score > peaks[i - 1]! && score >= peaks[i + 1]!) {
+      bestLag = i;
+      bestValue = score;
+      break;
+    }
+  }
 
   const prev = correlate(Math.max(1, bestLag - 1));
   const next = correlate(Math.min(maxLag, bestLag + 1));

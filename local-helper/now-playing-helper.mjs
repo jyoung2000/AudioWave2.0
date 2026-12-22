@@ -26614,8 +26614,14 @@ var ToolProvisioner = class {
 // src/server.ts
 var MAX_BODY_BYTES2 = 64 * 1024;
 var MAX_JOBS = 50;
-function ownAddresses() {
-  return Object.values(networkInterfaces()).flat().filter((entry) => Boolean(entry && !entry.internal && entry.family === "IPv4")).map((entry) => entry.address);
+function ownAddresses(enumerate = networkInterfaces) {
+  let adapters;
+  try {
+    adapters = enumerate();
+  } catch {
+    return [];
+  }
+  return Object.values(adapters).flat().filter((entry) => Boolean(entry && !entry.internal && entry.family === "IPv4")).map((entry) => entry.address);
 }
 async function startHelper(options) {
   const startedAt = (/* @__PURE__ */ new Date()).toISOString();

@@ -33,8 +33,6 @@ import { registerServiceWorker } from '../lib/pwa.js';
 import type { RemoteSong, ShellAwsp } from './awsp.js';
 import type { SearchApi } from './search/index.js';
 import * as recommend from './recommend/rank.js';
-import { detectBackend } from '../lib/tool-backend.js';
-import { runFetch, ToolError } from '../lib/tools-core.js';
 import type { SavedHelper } from '../lib/fetch-helper.js';
 
 /**
@@ -154,7 +152,9 @@ declare global {
 
 const KV_PREFIX = 'shell:';
 const log: string[] = [];
+let logNote: ((line: string) => void) | undefined;
 function note(line: string): void {
+  logNote?.(line);
   log.push(`${new Date().toISOString()} ${line}`);
   if (log.length > 60) log.shift();
 }
@@ -511,13 +511,16 @@ async function keepFetched(db: PlayerDatabase, files: readonly File[]): Promise<
 function installTools(db: PlayerDatabase): ShellTools {
   const tools: ShellTools = {
     async detect() {
+      const { detectBackend } = await import('../lib/tool-backend.js');
       const backend = await detectBackend(await getSetting<SavedHelper | null>(db, 'helper.saved', null));
       if (!backend) return null;
       return { label: backend.label, tools: backend.health.tools.map((t) => ({ id: t.id, present: t.present, version: t.version ?? null })) };
     },
     async fetch(url, basis, onProgress) {
+      const { detectBackend } = await import('../lib/tool-backend.js');
       const backend = await detectBackend(await getSetting<SavedHelper | null>(db, 'helper.saved', null));
       if (!backend) return { added: 0, trackId: null, reason: 'Fetching needs the local helper or the companion app running on this PC.' };
+      const { runFetch, ToolError } = await import('../lib/tools-core.js');
       try {
         const { files } = await runFetch(backend, { url, tool: 'auto', format: 'original', authorization: { basis, acknowledged: true } }, (job) =>
           onProgress?.({ percent: job.percent ?? null, stage: job.stage }),
@@ -564,6 +567,21 @@ async function boot(): Promise<void> {
   installLibrary(db);
   const engine = new PlaybackEngine({ workletModuleUrl: workletDataUrl() ?? workletAssetUrl });
   installPlayer(db, engine);
+  const lab = document.querySelector<HTMLDetailsElement>('#audioLab');
+  if (lab) {
+    const journal = import('./live-log.js').then(m => {
+      const session = m.sessionLog(engine);
+      logNote = session.note;
+      for (const entry of log) session.note(entry.slice(25));
+      return { session, install: m.installLogView };
+    });
+    lab.addEventListener('toggle', () => {
+      void Promise.all([import('./diagnostics.js'), journal]).then(([m, history]) => {
+        m.installDiagnostics(lab, engine, db);
+        history.install(lab, history.session);
+      });
+    }, { once: true });
+  }
   installTools(db);
   window.NP_HUB = { status: () => hub.getStatus() };
   window.LIBRARY = await loadRows(db);

@@ -108,6 +108,11 @@ interface Deck {
 export class PlaybackEngine {
   private readonly decks: [Deck, Deck];
   private active = 0;
+  private transport = 0;
+  private retirement: ReturnType<typeof setTimeout> | null = null;
+  private readonly onVisible = () => {
+    if (document.visibilityState === 'visible') void this.recoverContext();
+  };
   private context: AudioContext | null = null;
   private engine: AudioEngine | null = null;
   private crossfadeSeconds = 0;
@@ -140,9 +145,7 @@ export class PlaybackEngine {
     }
     requestPlaybackAudioSession();
     if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') void this.recoverContext();
-      });
+      document.addEventListener('visibilitychange', this.onVisible);
     }
   }
 
@@ -270,6 +273,8 @@ export class PlaybackEngine {
 
   /** An outgoing deck is done: report how it went, then clear it for the track after next. */
   private finishOutgoing(deck: Deck, ended: boolean): void {
+    if (this.retirement !== null) clearTimeout(this.retirement);
+    this.retirement = null;
     const trackId = deck.trackId;
     const positionMs = ended ? (deck.durationMs ?? Math.round(deck.audio.currentTime * 1000)) : Math.round(deck.audio.currentTime * 1000);
     const durationMs = deck.durationMs;
@@ -491,6 +496,7 @@ export class PlaybackEngine {
       return;
     }
 
+    this.transport++;
     let handover = false;
     if (switching) {
       // The other deck may still be on its way out from the previous handover; this one cuts it.
@@ -509,6 +515,7 @@ export class PlaybackEngine {
       this.resetDeck(next);
     }
     next.role = 'active';
+    this.applyVolume(next);
     next.trackId = request.track.trackId;
     next.durationMs = request.track.durationMs;
     next.objectUrl = objectUrl;
@@ -545,6 +552,7 @@ export class PlaybackEngine {
   }
 
   async play(): Promise<{ ok: boolean; reason: string | null }> {
+    const request = ++this.transport;
     const context = this.ensureContext();
     if (context && (context.state as string) !== 'running') {
       // iOS can leave an 'interrupted' context whose resume never settles; the element may still play.
@@ -556,6 +564,7 @@ export class PlaybackEngine {
         }),
       ]);
       clearTimeout(timer);
+      if (request !== this.transport) return { ok: false, reason: null };
     }
     const deck = this.activeDeck;
     if (deck.pendingAttach) {
@@ -565,12 +574,23 @@ export class PlaybackEngine {
       const dspUnavailableReason = this.connectGraph(deck, processable, crossfadeMs);
       this.update({ dspUnavailableReason });
       this.fadeOutsideGraph(deck, crossfadeMs);
+      const outgoing = this.otherDeck;
+      if (crossfadeMs > 0 && outgoing.role === 'outgoing') {
+        // A skip can leave minutes of silent decoding and block the next preload.
+        this.retirement = setTimeout(() => {
+          const fadedOnElement = !outgoing.inGraph;
+          this.finishOutgoing(outgoing, false);
+          if (fadedOnElement && outgoing.role === 'idle') outgoing.audio.volume = 0;
+        }, crossfadeMs);
+      }
     }
     try {
       await deck.audio.play();
+      if (request !== this.transport) return { ok: false, reason: null };
       this.emit({ type: 'started', trackId: this.state.trackId, positionMs: this.state.positionMs });
       return { ok: true, reason: null };
     } catch (err) {
+      if (request !== this.transport) return { ok: false, reason: null };
       // A newer load or a pause interrupted this play; whatever replaced it reports for itself.
       if (err instanceof Error && err.name === 'AbortError') return { ok: false, reason: null };
       // Autoplay refusal is the common case and is not an error worth alarming about.
@@ -581,6 +601,7 @@ export class PlaybackEngine {
   }
 
   pause(): void {
+    this.transport++;
     // Pausing mid-crossfade cuts the track on its way out; resuming brings back only the one you chose.
     const outgoing = this.otherDeck;
     if (outgoing.role === 'outgoing') this.finishOutgoing(outgoing, false);
@@ -633,12 +654,13 @@ export class PlaybackEngine {
   }
 
   stop(): void {
+    this.transport++;
     const outgoing = this.otherDeck;
     if (outgoing.role === 'outgoing') this.finishOutgoing(outgoing, false);
     this.resetDeck(this.activeDeck);
     this.resetDeck(outgoing);
     this.engine?.detach();
-    this.update({ status: 'idle', trackId: null, positionMs: 0, durationMs: null, error: null });
+    this.update({ status: 'idle', trackId: null, positionMs: 0, durationMs: null, error: null, buffered: 0, dspUnavailableReason: null });
   }
 
   /* ----------------------------------------------------------------- effects */
@@ -682,7 +704,14 @@ export class PlaybackEngine {
     return this.activeDeck.audio;
   }
 
+  /** Only expose existing nodes. Opening diagnostics must never start playback. */
+  monitor() {
+    if (!this.context || !this.engine || !this.activeDeck.inGraph) return null;
+    return { context: this.context, graph: this.engine };
+  }
+
   dispose(): void {
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisible);
     this.stop();
     this.engine?.dispose();
     this.engine = null;

@@ -1,0 +1,10 @@
+# Isolated test browsers for trusted checkouts. No attachment to personal profiles.
+[mcp_servers.airwave_chrome]
+command = "npx"
+args = ["--yes", "chrome-devtools-mcp@1.17.0", "--isolated", "--headless", "--no-usage-statistics", "--no-performance-crux"]
+startup_timeout_sec = 90
+
+[mcp_servers.airwave_playwright]
+command = "npx"
+args = ["--yes", "@playwright/mcp@0.0.88", "--isolated", "--headless", "--browser", "chromium"]
+startup_timeout_sec = 90

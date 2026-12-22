@@ -3,7 +3,7 @@
  * handover between decks, the crossfade point, what a skip or a pause does to a track on its way
  * out, and the fallbacks where the graph cannot carry a source.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MockAudioContext, type MockAudioNode } from '@now-playing/audio-core';
 import type { TrackRef } from '@now-playing/contracts';
 import { PlaybackEngine, type PlaybackEvent } from '../../src/lib/playback.js';
@@ -337,5 +337,39 @@ describe('preloading the next track', () => {
     const { engine } = harness();
     await start(engine, T1);
     expect(engine.preload({ track: T2 })).toBe(false);
+  });
+});
+
+describe('rapid transport changes', () => {
+  it('ignores a late rejection from a replaced deck', async () => {
+    const { engine, a } = harness();
+    await start(engine, T1);
+    let reject!: (err: Error) => void;
+    a.play = () => new Promise<void>((_, fail) => { reject = fail; });
+    const old = engine.play();
+    await start(engine, T2);
+    reject(new Error('old stream disconnected'));
+    expect(await old).toEqual({ ok: false, reason: null });
+    expect(engine.getState()).toMatchObject({ trackId: T2.trackId, status: 'playing', error: null });
+    engine.dispose();
+  });
+
+  it('retires a skipped track when its fade ends so the idle deck can preload', async () => {
+    vi.useFakeTimers();
+    const { engine, a, events } = harness();
+    try {
+      await start(engine, T1);
+      a.tick(3);
+      await start(engine, T2, { crossfadeMs: 1000 });
+      await vi.advanceTimersByTimeAsync(999);
+      expect(a.paused).toBe(false);
+      await vi.advanceTimersByTimeAsync(2);
+      expect(a.paused).toBe(true);
+      expect(engine.preload({ track: T3, url: 'blob:next' })).toBe(true);
+      expect(events.filter(e => e.type === 'outgoing-finished')).toHaveLength(1);
+    } finally {
+      engine.dispose();
+      vi.useRealTimers();
+    }
   });
 });

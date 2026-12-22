@@ -54,11 +54,14 @@ switching to playback rate, which would change the tempo the user asked to keep.
 sets `playbackRate` with `preservesPitch = false` and the description states that duration changes
 by `1/ratio`. Requesting a ratio outside 0.5–2 sets `ratioClamped` and says so.
 
-**The shifter's real accuracy is measured, not assumed.** See ADR-0003: a sweeping delay line,
-exact inside a sweep, with an equal-power crossfade when the tap wraps. Measured on a 440 Hz tone
-at 48 kHz — 432 Hz reference 0.09 % error, one semitone 0.40 %, a fifth 2.2 %. Mean added latency
-is half the sweep window (≈ 21 ms at 48 kHz) and is included in `getLatency()` so group playback
-can compensate for it.
+**The shifter aligns repeated waveforms.** At a tap wrap the processor checks both channels for
+a common period within 25% of its nominal tap spacing. It shortens the sweep around the same
+centre when a close match exists. For complex signals it keeps the fixed sweep. Average latency
+stays near 21 ms. On the synthetic stereo 440/330 Hz fixture, shifting by 1.5 at 44.1 or 48 kHz
+now peaks at 660/495 Hz. Real music can still have transient or modulation artifacts.
+
+The limiter and its bypass have complementary gain ramps. Raising the threshold alone used to
+leave the processed signal in parallel with the bypass, which doubled the level at some frequencies.
 
 ## Testing
 

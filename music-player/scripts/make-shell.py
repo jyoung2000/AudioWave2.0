@@ -4341,6 +4341,31 @@ replace("""      repeating-linear-gradient(to right,
 replace("""repeating-linear-gradient(to right,rgba(255,255,255,0) 0,rgba(255,255,255,.1) 2.5px,rgba(255,255,255,0) 5px)""",
         """repeating-linear-gradient(to right,rgba(255,255,255,0) 0,rgba(255,255,255,.12) 7px,rgba(255,255,255,0) 14px)""")
 
+# NP-PREF-015. Keep the monitor collapsed and inert until the listener opens it.
+player_end = """      </section>
+
+      <!-- Equalizer -->"""
+replace(player_end, """        <details class="prefs__group" id="audioLab">
+          <summary class="prefs__legend" style="cursor:pointer;padding:12px 0">Developer Mode</summary>
+          <p class="prefs__hint">Live measurements for music played through Airwave. Monitoring stops when you leave this pane.</p>
+          <canvas id="labSpectrum" width="600" height="76" style="display:block;width:100%;background:var(--prefs-well-bg);border:1px solid var(--prefs-well-edge);border-radius:5px" role="img" aria-label="Output spectrum, low to high frequencies"></canvas>
+          <dl id="labValues" style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere"></dl>
+          <p class="prefs__hint" id="labEvents"></p>
+          <button type="button" class="prefs__btn" id="labExport">Export Diagnostics</button>
+          <p class="prefs__hint">The JSON report stays on this device. It excludes names, IDs, addresses, recordings and raw logs.</p>
+        </details>
+
+""" + player_end)
+
+# Keep the existing flat cover on devices without WebGL2. Reuse the actual
+# context so probing never consumes a second context slot on a phone.
+replace("const renderer = new THREE.WebGLRenderer({", """const stageCanvas = document.createElement('canvas');
+const stageContext = stageCanvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance', stencil: false });
+if (!stageContext) return;
+const renderer = new THREE.WebGLRenderer({
+  canvas: stageCanvas, context: stageContext,""")
+replace("return !!(c.getContext('webgl2') || c.getContext('webgl'));", "return !!c.getContext('webgl2');")
+
 # ---- sanity: none of the words that would mean sample data survive ----------------------------------------------
 for bad in ("S.src = 'demo'", "? 'browser' : 'demo'", 'Cassette Bloom', 'Fennel Grove', 'AW.buildDemo', 'Demo year', "'demo-'", 'DEMO_HISTORY', 'api.anthropic.com', 'anthropic-version', 'cdn.jsdelivr.net/npm/three@', 'Airwave One', 'The Glass Coast'):
     assert bad not in text, f'left behind: {bad}'

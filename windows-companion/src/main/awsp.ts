@@ -70,6 +70,7 @@ export interface AwspSupervisorOptions {
   /** Tests start a stand-in for the sidecar. */
   spawnImpl?: typeof spawn;
   now?: () => number;
+  interfaces?: typeof networkInterfaces;
 }
 
 /** Where the sidecar lives: beside the app when packaged, in the crate's target folder in a checkout. */
@@ -285,7 +286,14 @@ export class AwspSupervisor {
   }
 
   private networkSignature(): string {
-    const all = networkInterfaces();
+    let all: ReturnType<typeof networkInterfaces>;
+    try {
+      all = (this.options.interfaces ?? networkInterfaces)();
+    } catch {
+      // Restricted sessions can deny adapter enumeration. Preserve the last signature
+      // so a transient denial does not restart the sidecar. Cost checks still run.
+      return this.netSignature;
+    }
     return Object.keys(all)
       .sort()
       .map((name) => `${name}:${(all[name] ?? []).filter((a) => !a.internal).map((a) => a.address).sort().join(',')}`)
